@@ -192,6 +192,23 @@ private struct LiquidSlots {
     }
 }
 
+/// The flowing body itself, the one part that changes on every frame of a move.
+private struct LiquidBlob: View {
+    let motion: LiquidMotion
+    let slots: LiquidSlots
+    let size: CGSize
+    var color: Color = .black
+
+    var body: some View {
+        let blob = slots.body(lead: motion.lead, tail: motion.tail, in: size)
+        Capsule()
+            .fill(color)
+            .frame(width: blob.width, height: blob.height)
+            .offset(x: blob.minX, y: blob.minY)
+            .frame(width: size.width, height: size.height, alignment: .topLeading)
+    }
+}
+
 /// Slate's selector for every control that moves a marker between options
 /// (DESIGN.md, Motion): one continuous body in the theme colour that flows to
 /// the chosen option, can be dragged as well as tapped, and draws the chosen
@@ -256,16 +273,14 @@ struct LiquidSelector<Item: View>: View {
                 height: max(proxy.size.height - inset * 2, 0)
             )
             let slots = LiquidSlots(count: count, total: size.width, natural: natural)
-            let blob = slots.body(lead: motion.lead, tail: motion.tail, in: size)
+            // The body's edges are read only inside `LiquidBlob`, so while it
+            // flows only the blob redraws, not the labels around it.
             // An index below zero shows no option as chosen (the dock while
             // Profile is open).
             let none = selectedIndex < 0 && dragPosition == nil
 
             ZStack(alignment: .topLeading) {
-                Capsule()
-                    .fill(SlatePalette.accent)
-                    .frame(width: blob.width, height: blob.height)
-                    .offset(x: blob.minX, y: blob.minY)
+                LiquidBlob(motion: motion, slots: slots, size: size, color: SlatePalette.accent)
                     .opacity(none ? 0 : 1)
 
                 // Resting labels, which also take the taps. When the body
@@ -276,9 +291,7 @@ struct LiquidSelector<Item: View>: View {
                         if ink != nil && !none {
                             Rectangle()
                                 .overlay(alignment: .topLeading) {
-                                    Capsule()
-                                        .frame(width: blob.width, height: blob.height)
-                                        .offset(x: blob.minX, y: blob.minY)
+                                    LiquidBlob(motion: motion, slots: slots, size: size)
                                         .blendMode(.destinationOut)
                                 }
                                 .compositingGroup()
@@ -291,9 +304,7 @@ struct LiquidSelector<Item: View>: View {
                 labels(slots: slots, height: size.height, measuring: false)
                     .foregroundStyle(SlatePalette.onAccent)
                     .mask(alignment: .topLeading) {
-                        Capsule()
-                            .frame(width: blob.width, height: blob.height)
-                            .offset(x: blob.minX, y: blob.minY)
+                        LiquidBlob(motion: motion, slots: slots, size: size)
                     }
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)

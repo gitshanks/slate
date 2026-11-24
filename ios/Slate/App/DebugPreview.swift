@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import UIKit
 
 /// A signed-in app on made-up data, for checking layouts in the Simulator
 /// without an account. Debug builds only, and only when launched with
@@ -17,6 +18,11 @@ enum SlatePreview {
     static var sheet: String? { isOn ? defaults.string(forKey: "slateSheet") : nil }
     static var format: String? { isOn ? defaults.string(forKey: "slateFormat") : nil }
     static var view: String? { isOn ? defaults.string(forKey: "slateView") : nil }
+    /// `-slatePerf tabs|scroll|space`: run a scripted interaction and print
+    /// the frames it dropped (see `HitchMonitor`).
+    static var perf: String? { isOn ? defaults.string(forKey: "slatePerf") : nil }
+    /// `-slateOpen <n>`: open the card of the shelf's nth title after launch.
+    static var open: Int? { isOn && defaults.object(forKey: "slateOpen") != nil ? defaults.integer(forKey: "slateOpen") : nil }
     static var query: String? { isOn ? defaults.string(forKey: "slateQuery") : nil }
     static var moveShelf: Int? {
         isOn && defaults.object(forKey: "slateMoveShelf") != nil ? defaults.integer(forKey: "slateMoveShelf") : nil
@@ -54,7 +60,7 @@ enum SlatePreview {
 
     static var titles: [SlateTitle] {
         let wanted = defaults.object(forKey: "slateCount") != nil ? defaults.integer(forKey: "slateCount") : 21
-        return (0..<max(0, min(wanted, posters.count))).map { index in
+        return (0..<max(0, min(wanted, 400))).map { index in
             let status: LibraryStatus = [.want, .watching, .watched][index % 3]
             return SlateTitle(
                 id: "preview-\(index)",
@@ -63,7 +69,7 @@ enum SlatePreview {
                 title: "Preview title \(index + 1)",
                 originalTitle: nil,
                 overview: "A made-up title for checking layouts.",
-                posterPath: "/\(posters[index]).jpg",
+                posterPath: "/\(posters[index % posters.count]).jpg",
                 backdropPath: nil,
                 releaseDate: "\(1996 + index * 3 % 30)-05-01",
                 runtime: 96 + index,
@@ -222,5 +228,65 @@ enum SlatePreview {
             warning: nil
         )
     }
+}
+
+/// Counts dropped frames while a scripted interaction runs: a display link
+/// notes every frame that arrives later than one refresh after the last, and
+/// how much later. A frame the main thread holds up is a frame the person sees
+/// stick. Prints one line per run: `PERF <label> frames=… hitches=…
+/// hitchMsPerS=… worstMs=…` (hitch time per second, Apple's hitch ratio).
+@MainActor
+final class HitchMonitor: NSObject {
+    static let shared = HitchMonitor()
+    private var link: CADisplayLink?
+    private var label = ""
+    private var last: CFTimeInterval = 0
+    private var started: CFTimeInterval = 0
+    private var frames = 0
+    private var hitches = 0
+    private var hitchTime: Double = 0
+    private var worst: Double = 0
+
+    func begin(_ label: String) {
+        end()
+        self.label = label
+        frames = 0; hitches = 0; hitchTime = 0; worst = 0; last = 0
+        started = CACurrentMediaTime()
+        let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 60, preferred: 60)
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    func end() {
+        guard let link else { return }
+        link.invalidate()
+        self.link = nil
+        let seconds = max(CACurrentMediaTime() - started, 0.001)
+        print(String(format: "PERF %@ frames=%d hitches=%d hitchMsPerS=%.1f worstMs=%.1f",
+                     label, frames, hitches, hitchTime * 1000 / seconds, worst * 1000))
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        defer { last = link.timestamp }
+        guard last > 0 else { return }
+        frames += 1
+        let expected = 1.0 / 60.0
+        let gap = link.timestamp - last
+        if gap > expected * 1.5 {
+            hitches += 1
+            hitchTime += gap - expected
+            worst = max(worst, gap)
+        }
+    }
+}
+
+extension Notification.Name {
+    /// Debug only: ask the Library to scroll to its end and back.
+    static let slatePerfScroll = Notification.Name("slatePerfScroll")
+    /// Debug only: ask Space to pan as a finger would.
+    static let slatePerfPan = Notification.Name("slatePerfPan")
+    /// Debug only: open the card of the poster at the middle of Space.
+    static let slatePerfOpen = Notification.Name("slatePerfOpen")
 }
 #endif

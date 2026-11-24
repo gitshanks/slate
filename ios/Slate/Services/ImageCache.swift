@@ -20,8 +20,10 @@ private final class PersistentImageCache: @unchecked Sendable {
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try? (directory as NSURL).setResourceValue(true, forKey: .isExcludedFromBackupKey)
 
-        memory.countLimit = 160
-        memory.totalCostLimit = 160 * 1_024 * 1_024
+        // Images are kept decoded at the size they are shown, so a few hundred
+        // posters fit: a shelf of 200 never reloads from disk on a tab switch.
+        memory.countLimit = 600
+        memory.totalCostLimit = 220 * 1_024 * 1_024
 
         let cacheDirectory = directory
         Task.detached(priority: .utility) {
@@ -42,10 +44,10 @@ private final class PersistentImageCache: @unchecked Sendable {
 
             let fileURL = cachedFileURL(for: url)
             let shouldPersist = url.host() == "image.tmdb.org"
-            let request = Task<SendableImage?, Never> {
+            let request = Task<SendableImage?, Never>.detached(priority: .userInitiated) {
                 if shouldPersist,
                    let data = try? Data(contentsOf: fileURL),
-                   let image = UIImage(data: data) {
+                   let image = Self.prepared(data, for: url) {
                     return SendableImage(value: image)
                 }
 
@@ -57,7 +59,7 @@ private final class PersistentImageCache: @unchecked Sendable {
                     let (data, response) = try await URLSession.shared.data(for: urlRequest)
                     guard let response = response as? HTTPURLResponse,
                           (200 ..< 300).contains(response.statusCode),
-                          let image = UIImage(data: data) else {
+                          let image = Self.prepared(data, for: url) else {
                         return nil
                     }
                     if shouldPersist { try? data.write(to: fileURL, options: .atomic) }
@@ -77,6 +79,21 @@ private final class PersistentImageCache: @unchecked Sendable {
         }
         lock.withLock { requests[url] = nil }
         return result
+    }
+
+    /// Decodes an image off the main thread, at no more than the size it is
+    /// drawn: TMDB's poster sizes at their own width, anything else at 1280.
+    /// Left to itself, UIKit decodes on the main thread the first time the
+    /// image is drawn, and a screen of new posters drops frames.
+    private static func prepared(_ data: Data, for url: URL) -> UIImage? {
+        guard let image = UIImage(data: data) else { return nil }
+        let path = url.path()
+        let maxWidth: CGFloat = path.contains("/w185/") ? 185 : path.contains("/w342/") ? 342 : path.contains("/w500/") ? 500 : 1280
+        if image.size.width > maxWidth {
+            let size = CGSize(width: maxWidth, height: (image.size.height * maxWidth / image.size.width).rounded())
+            if let thumbnail = image.preparingThumbnail(of: size) { return thumbnail }
+        }
+        return image.preparingForDisplay() ?? image
     }
 
     private func cachedFileURL(for url: URL) -> URL {

@@ -200,6 +200,13 @@ struct LibraryScreen: View {
     @State private var sheetOpen = false
     #endif
     @State private var dragging: SlateTitle?
+    @EnvironmentObject private var cards: TitleCardController
+    /// The space under the shelf row, where a title's card is framed.
+    @State private var region: CGRect = .zero
+    /// The poster being opened, and where it is once framed (wide screens).
+    @State private var opening: String?
+    @State private var openingFrame: CGRect?
+    @State private var scrollTarget: String?
     /// The order on screen while a poster is being moved and until the server
     /// has it.
     @State private var moved: [SlateTitle]?
@@ -253,9 +260,22 @@ struct LibraryScreen: View {
                 if model.titles.isEmpty {
                     EmptyLibrary(onAdd: onAdd, onPickMore: onPickMore, onImport: onImport)
                 } else if viewMode == .space {
-                    LibrarySpaceView(titles: visible, onOpen: onOpenTitle)
-                        .transition(.opacity)
+                    LibrarySpaceView(
+                        titles: visible,
+                        onOpen: { title, anchor in cards.present(title, anchor: anchor, region: region) },
+                        framesForCard: proxy.size.width >= 768 ? .right : .none
+                    )
+                    .transition(.opacity)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { region = $0 }
+                    #if DEBUG
+                    .task {
+                        guard let index = SlatePreview.open else { return }
+                        try? await Task.sleep(for: .seconds(2.5))
+                        NotificationCenter.default.post(name: .slatePerfOpen, object: index)
+                    }
+                    #endif
                 } else {
+                    ScrollViewReader { reader in
                     ScrollView {
                         VStack(spacing: 0) {
                             if needle.isEmpty {
@@ -283,6 +303,44 @@ struct LibraryScreen: View {
                         .slateArrive(on: GridKey(shelf: shelf, filters: effective))
                     }
                     .refreshable { await model.refreshLibrary() }
+                    .scrollDisabled(cards.presentation != nil)
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { region = $0 }
+                    #if DEBUG
+                    .task {
+                        guard let index = SlatePreview.open else { return }
+                        try? await Task.sleep(for: .seconds(2.5))
+                        // The preview's shelf is set once the screen is up.
+                        let titles = filterAndSort(model.titles, shelf: shelf, filters: filters)
+                        guard titles.indices.contains(index) else { return }
+                        opening = titles[index].id
+                        scrollTarget = titles[index].id
+                    }
+                    #endif
+                    // The web frames the poster first: the shelf glides it to
+                    // the middle (240 ms), then the card opens.
+                    .onChange(of: scrollTarget) { _, id in
+                        guard let id else { return }
+                        withAnimation(.timingCurve(0.77, 0, 0.175, 1, duration: 0.24)) {
+                            reader.scrollTo(id, anchor: .center)
+                        }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) {
+                            if let title = model.titles.first(where: { $0.id == id }) {
+                                cards.present(title, anchor: openingFrame, region: region)
+                            }
+                            scrollTarget = nil
+                            opening = nil
+                        }
+                    }
+                    #if DEBUG
+                    .onReceive(NotificationCenter.default.publisher(for: .slatePerfScroll)) { _ in
+                        guard let first = shown.first, let last = shown.last else { return }
+                        withAnimation(.linear(duration: 2)) { reader.scrollTo(last.id, anchor: .bottom) }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 2.4) {
+                            withAnimation(.linear(duration: 2)) { reader.scrollTo(first.id, anchor: .top) }
+                        }
+                    }
+                    #endif
+                    }
                 }
             }
         }
@@ -317,13 +375,16 @@ struct LibraryScreen: View {
         let layout = SlateMetrics.libraryGrid(for: width)
         return LazyVGrid(columns: layout.columns, spacing: layout.rowGap) {
             ForEach(titles) { title in
-                let link = NavigationLink {
-                    TitleDetailView(title: title)
+                let link = Button {
+                    opening = title.id
+                    openingFrame = nil
+                    scrollTarget = title.id
                 } label: {
                     LibraryPosterCard(title: title, compact: layout.compact)
                         .opacity(dragging?.id == title.id ? 0.3 : 1)
                 }
                 .buttonStyle(SlatePressStyle())
+                .modifier(FrameReporter(active: opening == title.id) { openingFrame = $0 })
 
                 if reorderable {
                     link
@@ -595,5 +656,20 @@ private struct EmptyLibrary: View {
         .padding(.horizontal, 24)
         .frame(maxWidth: 320)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Reports a view's place on screen while `active`: the poster being opened,
+/// so a card can sit beside it.
+struct FrameReporter: ViewModifier {
+    let active: Bool
+    let report: (CGRect) -> Void
+
+    func body(content: Content) -> some View {
+        if active {
+            content.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { report($0) }
+        } else {
+            content
+        }
     }
 }

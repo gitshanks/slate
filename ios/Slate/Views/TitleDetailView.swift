@@ -531,7 +531,7 @@ struct TitleDetailView: View {
     }
 }
 
-private struct NoteEditorSheet: View {
+struct NoteEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
     let title: String
     let initialValue: String
@@ -580,7 +580,7 @@ private struct NoteEditorSheet: View {
     }
 }
 
-private struct ProviderPickerSheet: View {
+struct ProviderPickerSheet: View {
     @Environment(\.openURL) private var openURL
     let titleName: String
     let providers: TitleWatchProviders?

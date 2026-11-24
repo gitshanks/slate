@@ -3,16 +3,26 @@ import SwiftUI
 /// Space (`components/spatial-poster-grid.tsx`): every poster of the shelf on
 /// one canvas that repeats in every direction. Drag to wander, pinch to step
 /// back; posters swell as they near the middle, like a lens over the wall.
+/// Tapping one brings it to the middle and opens its card.
+///
+/// Drawn to stay smooth under a finger: the posters sit on one layer that is
+/// moved as a whole, so a drag changes one offset, not every poster; the set
+/// of posters changes only when a whole column or row scrolls past; and the
+/// lens is worked out while drawing (`visualEffect`), not by rebuilding views.
 struct LibrarySpaceView: View {
     let titles: [SlateTitle]
-    let onOpen: (SlateTitle) -> Void
+    /// The title tapped, once it has been brought to its place, and where the
+    /// poster then is on screen.
+    let onOpen: (SlateTitle, CGRect?) -> Void
+    /// Where the open card needs room: the poster is framed to one side of it.
+    var framesForCard: CardRoom = .none
+
+    enum CardRoom { case none, right }
 
     // The web's geometry: a 142 × 213 poster every 206 pt across, 286 pt down.
     private let posterSize = CGSize(width: 142, height: 213)
     private let columnGap: CGFloat = 206
     private let rowGap: CGFloat = 286
-    private let lensMin: CGFloat = 0.5
-    private let lensRange: CGFloat = 0.76
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var offset: CGSize = .zero
@@ -21,28 +31,43 @@ struct LibrarySpaceView: View {
     @State private var pinchStart: CGFloat?
 
     private var columns: Int { min(8, max(4, Int(ceil(sqrt(Double(titles.count) * 1.35))))) }
-    private var rows: Int { max(1, Int(ceil(Double(titles.count) / Double(columns)))) }
 
     var body: some View {
         GeometryReader { proxy in
             let size = proxy.size
-            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let frame = proxy.frame(in: .global)
+            let stepX = columnGap * scale
+            let stepY = rowGap * scale
+            // The column and row now at the middle; the set of posters drawn
+            // only changes when these do.
+            let column0 = Int((-offset.width / stepX).rounded(.down))
+            let row0 = Int((-offset.height / stepY).rounded(.down))
+            let spanX = Int(ceil(size.width / stepX / 2)) + 1
+            let spanY = Int(ceil(size.height / stepY / 2)) + 1
+            let lens = Lens(center: CGPoint(x: frame.midX, y: frame.midY), reach: max(size.width, size.height) * 0.62)
+
             ZStack(alignment: .topLeading) {
-                ForEach(cells(in: size), id: \.key) { cell in
+                ForEach(cells(column0: column0, row0: row0, spanX: spanX, spanY: spanY), id: \.key) { cell in
                     let title = titles[cell.index]
-                    let distance = hypot(cell.point.x - center.x, cell.point.y - center.y)
-                    let reach = max(size.width, size.height) * 0.62
-                    let focus = max(0, 1 - distance / reach)
-                    let lens = (lensMin + lensRange * focus) * scale
-                    Button { onOpen(title) } label: {
-                        SpacePoster(title: title, size: posterSize, focus: focus)
+                    Button { open(title, at: cell, stepX: stepX, stepY: stepY, in: frame) } label: {
+                        SpacePoster(title: title, size: posterSize)
                     }
                     .buttonStyle(SlatePressStyle())
-                    .scaleEffect(lens)
-                    .position(cell.point)
-                    .zIndex(Double(focus))
+                    .scaleEffect(scale)
+                    .visualEffect { content, geometry in
+                        let focus = lens.focus(of: geometry.frame(in: .global))
+                        return content
+                            .scaleEffect(0.5 + 0.76 * focus)
+                            .opacity(0.55 + 0.45 * min(1, focus * 1.6))
+                    }
+                    .position(
+                        x: size.width / 2 + CGFloat(cell.column) * stepX + (cell.row.isMultiple(of: 2) ? 0 : stepX / 2),
+                        y: size.height / 2 + CGFloat(cell.row) * stepY
+                    )
                 }
             }
+            .frame(width: size.width, height: size.height)
+            .offset(offset)
             .frame(width: size.width, height: size.height)
             .clipped()
             .background {
@@ -55,6 +80,13 @@ struct LibrarySpaceView: View {
             }
             .contentShape(.rect)
             .gesture(pan.simultaneously(with: pinch))
+            #if DEBUG
+            .onReceive(NotificationCenter.default.publisher(for: .slatePerfOpen)) { _ in
+                if let cell = cells(column0: column0, row0: row0, spanX: 0, spanY: 0).first {
+                    open(titles[cell.index], at: cell, stepX: stepX, stepY: stepY, in: frame)
+                }
+            }
+            #endif
         }
         .overlay {
             if titles.isEmpty {
@@ -63,42 +95,76 @@ struct LibrarySpaceView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Space view")
+        #if DEBUG
+        .onReceive(NotificationCenter.default.publisher(for: .slatePerfPan)) { _ in
+            // A finger dragging diagonally for three seconds, a step a frame.
+            Task { @MainActor in
+                for _ in 0..<180 {
+                    offset.width -= 7
+                    offset.height -= 4
+                    try? await Task.sleep(for: .milliseconds(16))
+                }
+            }
+        }
+        #endif
+    }
+
+    /// How near the middle a poster is, from 0 at the edge of reach to 1.
+    private struct Lens: Sendable {
+        let center: CGPoint
+        let reach: CGFloat
+
+        func focus(of frame: CGRect) -> CGFloat {
+            let distance = hypot(frame.midX - center.x, frame.midY - center.y)
+            return max(0, 1 - distance / reach)
+        }
     }
 
     private struct Cell {
         let key: String
         let index: Int
-        let point: CGPoint
+        let column: Int
+        let row: Int
     }
 
-    /// The posters near the window, wrapping the shelf around in both directions.
-    private func cells(in size: CGSize) -> [Cell] {
+    /// The posters around the middle. Every place on the wall holds a title:
+    /// the shelf runs on from one place to the next and starts again at the
+    /// end, so no gap opens where a short last row would leave one.
+    private func cells(column0: Int, row0: Int, spanX: Int, spanY: Int) -> [Cell] {
         guard !titles.isEmpty else { return [] }
-        let stepX = columnGap * scale
-        let stepY = rowGap * scale
-        let originX = size.width / 2 + offset.width
-        let originY = size.height / 2 + offset.height
-        let firstColumn = Int(floor((0 - originX) / stepX)) - 2
-        let lastColumn = Int(ceil((size.width - originX) / stepX)) + 2
-        let firstRow = Int(floor((0 - originY) / stepY)) - 2
-        let lastRow = Int(ceil((size.height - originY) / stepY)) + 2
+        let count = titles.count
         var result: [Cell] = []
-        for row in firstRow...lastRow {
-            for column in firstColumn...lastColumn {
-                let wrappedRow = ((row % rows) + rows) % rows
-                let wrappedColumn = ((column % columns) + columns) % columns
-                let index = wrappedRow * columns + wrappedColumn
-                guard index < titles.count else { continue }
-                // Odd rows sit half a step over, so the wall reads as a weave.
-                let shift = row.isMultiple(of: 2) ? 0 : stepX / 2
-                result.append(Cell(
-                    key: "\(row):\(column)",
-                    index: index,
-                    point: CGPoint(x: originX + CGFloat(column) * stepX + shift, y: originY + CGFloat(row) * stepY)
-                ))
+        result.reserveCapacity((spanX * 2 + 1) * (spanY * 2 + 1))
+        for row in (row0 - spanY)...(row0 + spanY) {
+            for column in (column0 - spanX)...(column0 + spanX) {
+                let index = ((row * columns + column) % count + count) % count
+                result.append(Cell(key: "\(row):\(column)", index: index, column: column, row: row))
             }
         }
         return result
+    }
+
+    /// Brings a tapped poster to the middle (or to the left of the card on a
+    /// wide screen), then opens it.
+    private func open(_ title: SlateTitle, at cell: Cell, stepX: CGFloat, stepY: CGFloat, in frame: CGRect) {
+        let x = CGFloat(cell.column) * stepX + (cell.row.isMultiple(of: 2) ? 0 : stepX / 2)
+        let y = CGFloat(cell.row) * stepY
+        let shift: CGFloat = framesForCard == .right ? 220 : 0
+        let target = CGSize(width: -x - shift, height: -y)
+        // Framed in the middle, the poster is at its largest under the lens.
+        let size = CGSize(width: posterSize.width * scale * 1.26, height: posterSize.height * scale * 1.26)
+        let anchor = CGRect(
+            x: frame.midX - shift - size.width / 2, y: frame.midY - size.height / 2,
+            width: size.width, height: size.height
+        )
+        if reduceMotion {
+            offset = target
+            onOpen(title, anchor)
+            return
+        }
+        // The web's camera spring (stiffness 105, damping 22, mass 0.9).
+        withAnimation(.interpolatingSpring(mass: 0.9, stiffness: 105, damping: 22)) { offset = target }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.26) { onOpen(title, anchor) }
     }
 
     private var pan: some Gesture {
@@ -106,7 +172,11 @@ struct LibrarySpaceView: View {
             .onChanged { value in
                 let start = dragStart ?? offset
                 if dragStart == nil { dragStart = offset }
-                offset = CGSize(width: start.width + value.translation.width, height: start.height + value.translation.height)
+                var still = Transaction()
+                still.disablesAnimations = true
+                withTransaction(still) {
+                    offset = CGSize(width: start.width + value.translation.width, height: start.height + value.translation.height)
+                }
             }
             .onEnded { value in
                 dragStart = nil
@@ -132,19 +202,16 @@ struct LibrarySpaceView: View {
     }
 }
 
-/// A poster on the wall, with its name and shelf under it once it is near
-/// enough the middle to read.
+/// A poster on the wall, with its name and shelf under it.
 private struct SpacePoster: View {
     let title: SlateTitle
     let size: CGSize
-    let focus: CGFloat
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             PosterTile(title: title, corner: 16)
                 .frame(width: size.width, height: size.height)
                 .overlay { RoundedRectangle(cornerRadius: 16).stroke(SlatePalette.text.opacity(0.1), lineWidth: 1) }
-                .shadow(color: .black.opacity(0.45), radius: 22, y: 14)
             Text(title.title)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(SlatePalette.text.opacity(0.9))
@@ -157,6 +224,5 @@ private struct SpacePoster: View {
             }
         }
         .frame(width: size.width)
-        .opacity(0.35 + 0.65 * Double(min(1, focus * 1.6)))
     }
 }

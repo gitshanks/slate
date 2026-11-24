@@ -46,12 +46,18 @@ func suggestList(_ titles: [SlateTitle]) -> ListSuggestion? {
 }
 
 /// "out today", "out yesterday", a weekday within the week, else "out 3 Nov".
-func airedLabel(_ airDate: String, today: Date = .now) -> String {
+private let airDateParser: DateFormatter = {
     let parser = DateFormatter()
     parser.calendar = Calendar(identifier: .gregorian)
     parser.locale = Locale(identifier: "en_US_POSIX")
     parser.dateFormat = "yyyy-MM-dd"
-    guard let aired = parser.date(from: String(airDate.prefix(10))) else { return "" }
+    return parser
+}()
+private let airWeekday: DateFormatter = { let f = DateFormatter(); f.dateFormat = "EEE"; return f }()
+private let airDay: DateFormatter = { let f = DateFormatter(); f.dateFormat = "d MMM"; return f }()
+
+func airedLabel(_ airDate: String, today: Date = .now) -> String {
+    guard let aired = airDateParser.date(from: String(airDate.prefix(10))) else { return "" }
     let calendar = Calendar.current
     let days = calendar.dateComponents(
         [.day],
@@ -60,9 +66,7 @@ func airedLabel(_ airDate: String, today: Date = .now) -> String {
     ).day ?? 0
     if days <= 0 { return "out today" }
     if days == 1 { return "out yesterday" }
-    let formatter = DateFormatter()
-    formatter.dateFormat = days < 7 ? "EEE" : "d MMM"
-    return "out \(formatter.string(from: aired))"
+    return "out \((days < 7 ? airWeekday : airDay).string(from: aired))"
 }
 
 struct LibraryNudges: View {

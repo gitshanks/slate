@@ -250,6 +250,9 @@ private struct ListDetailView: View {
     var summary: SlateListSummary?
     var startAdding = false
     @State private var sharing = false
+    @EnvironmentObject private var cards: TitleCardController
+    @State private var region: CGRect = .zero
+    @State private var opening: String?
     @State private var detail: SlateListDetailPayload?
     @State private var dragging: SlateTitle?
     @State private var editing = false
@@ -296,10 +299,15 @@ private struct ListDetailView: View {
                     let layout = SlateMetrics.libraryGrid(for: proxy.size.width)
                     LazyVGrid(columns: layout.columns, spacing: layout.rowGap) {
                         ForEach(detail.titles) { title in
-                            NavigationLink { TitleDetailView(title: title) } label: {
+                            Button { opening = title.id } label: {
                                 LibraryPosterCard(title: title, compact: layout.compact)
                                     .opacity(dragging?.id == title.id ? 0.3 : 1)
                             }
+                            // The list's titles open as cards, as the web's do.
+                            .modifier(FrameReporter(active: opening == title.id) { frame in
+                                cards.present(title, anchor: frame, region: region)
+                                opening = nil
+                            })
                             .buttonStyle(SlatePressStyle())
                             .onDrag {
                                 dragging = title
@@ -330,6 +338,8 @@ private struct ListDetailView: View {
                 }
             }
         }
+        .scrollDisabled(cards.presentation != nil)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { region = $0 }
         }
         .background(SlatePalette.background)
         .slateHidesChrome()

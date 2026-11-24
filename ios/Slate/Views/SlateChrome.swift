@@ -543,33 +543,34 @@ struct PosterTile: View {
     }
 }
 
-/// A Library poster as the web's profile cards draw it: a border in the
-/// shelf's tone (mint for Watching, faint mint for Watched), and under it the
-/// title, the shelf in small capitals and the year.
+/// A Library poster: a quiet hairline around the artwork, and under it the
+/// title, the shelf in small capitals and the year. No shelf colours the
+/// frame: a mint ring read as a selection.
 struct LibraryPosterCard: View {
     let title: SlateTitle
     var compact = true
 
-    private var tone: (border: Color, meta: Color) {
+    /// The shelf label keeps the web's tone: mint for Watching, faint mint
+    /// for Watched.
+    private var metaTone: Color {
         switch title.status {
-        case .watching: (SlatePalette.accent.opacity(0.8), SlatePalette.accent)
-        case .watched: (SlatePalette.accent.opacity(0.35), SlatePalette.accent.opacity(0.65))
-        default: (SlatePalette.border, SlatePalette.mutedText)
+        case .watching: SlatePalette.accent
+        case .watched: SlatePalette.accent.opacity(0.65)
+        default: SlatePalette.mutedText
         }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 2 : 4) {
             PosterTile(title: title, corner: 16)
-                .overlay { RoundedRectangle(cornerRadius: 16).stroke(tone.border, lineWidth: 1) }
-                .shadow(color: .black.opacity(0.35), radius: 14, y: 10)
+                .overlay { RoundedRectangle(cornerRadius: 16).stroke(SlatePalette.border, lineWidth: 1) }
             Text(title.title)
                 .font(.system(size: compact ? 10 : 12, weight: .medium))
                 .foregroundStyle(SlatePalette.text.opacity(0.85))
                 .lineLimit(1)
                 .padding(.top, compact ? 4 : 6)
             HStack(spacing: 4) {
-                SlateMonoLabel(title.status.label, color: tone.meta, size: compact ? 7.5 : 9)
+                SlateMonoLabel(title.status.label, color: metaTone, size: compact ? 7.5 : 9)
                 Spacer(minLength: 0)
                 if let year = title.year {
                     SlateMonoLabel(year, color: SlatePalette.mutedText.opacity(0.7), size: compact ? 7.5 : 9)
