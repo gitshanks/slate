@@ -260,3 +260,86 @@ struct ListInvite: Decodable {
 
 struct ListLeft: Decodable { let left: Bool }
 struct ListMemberRemoved: Decodable { let removed: Bool }
+
+/// The numbers on a profile (`GET /me/taste`, worked out on the server by
+/// `lib/profile-taste-core.ts` so the web and the app always agree).
+struct ProfileTaste: Codable, Equatable {
+    struct Poster: Codable, Equatable, Identifiable {
+        let id: String
+        let tmdbId: Int
+        let mediaType: MediaType
+        let title: String
+        let posterPath: String?
+        let backdropPath: String?
+        let year: String?
+        let status: LibraryStatus
+        let rating: Double?
+        /// Watching only: "Season 2, episode 4 of 10" and how far through.
+        var progressLabel: String? = nil
+        var progress: Double? = nil
+
+        var posterURL: URL? { posterPath.flatMap { URL(string: "https://image.tmdb.org/t/p/w342\($0)") } }
+        var backdropURL: URL? { backdropPath.flatMap { URL(string: "https://image.tmdb.org/t/p/w1280\($0)") } }
+    }
+
+    struct Counts: Codable, Equatable {
+        let watched: Int
+        let watching: Int
+        let upNext: Int
+        let lists: Int
+    }
+
+    struct GenreShare: Codable, Equatable {
+        let name: String
+        /// Share of every genre tag on watched titles, 0 to 1.
+        let share: Double
+    }
+
+    struct Ratings: Codable, Equatable {
+        let loved: Double
+        let liked: Double
+        let disliked: Double
+        let rated: Int
+        let verdict: String
+    }
+
+    struct Year: Codable, Equatable {
+        let year: Int
+        let months: [Int]
+        let total: Int
+    }
+
+    var top: [Poster]
+    let hours: Int
+    let hoursThisYear: Int
+    let counts: Counts
+    let total: Int
+    let watching: [Poster]
+    let recent: [Poster]
+    let films: Int
+    let shows: Int
+    let genres: [GenreShare]
+    let ratings: Ratings?
+    let year: Year
+    let tagline: String?
+}
+
+extension ProfileTaste.Poster {
+    init(_ title: SlateTitle) {
+        self.init(
+            id: title.id,
+            tmdbId: title.tmdbId,
+            mediaType: title.mediaType,
+            title: title.title,
+            posterPath: title.posterPath,
+            backdropPath: title.backdropPath,
+            year: title.releaseDate.map { String($0.prefix(4)) },
+            status: title.status,
+            rating: title.rating
+        )
+    }
+}
+
+struct TopTitlesSaved: Decodable {
+    let ids: [String]
+}

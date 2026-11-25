@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		06B316E1DACF6DFA239F39D4 /* GoogleSignInSwift in Frameworks */ = {isa = PBXBuildFile; productRef = F3630C11C7B4C972119BCC3E /* GoogleSignInSwift */; };
 		0761D332300CA61A6C4E3805 /* PreviewsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5B4E40CD1CDA42725C7C75B /* PreviewsView.swift */; };
+		0A0598F6E6E074FE8B8F9AA5 /* ProfileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A890AA927A430537E4968DB /* ProfileTests.swift */; };
 		0B0E0D7566600049B0E790D6 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C98B91A63E0400C858E9AEBF /* AppModel.swift */; };
 		0D246E28F4EAEB46202C2177 /* LocalLibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2600EBA6545B7C799B1214F2 /* LocalLibraryStore.swift */; };
 		117FA89EE7CCBD9F2DC8CA77 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C11B5704D112B07F510916D /* APIClient.swift */; };
@@ -21,6 +22,7 @@
 		43E8632C2299D87CEA72EB48 /* SlateToast.swift in Sources */ = {isa = PBXBuildFile; fileRef = F076755A28E8EA15CCCD8366 /* SlateToast.swift */; };
 		4503A99F0DDEB1D2D32FFB77 /* ListsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F13C29F2E10537F5EC01A70D /* ListsView.swift */; };
 		46971A2142727CD97173FAB0 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = 81A172791584050D093B6E0E /* GRDB */; };
+		4AEEFD93A04CA4BE5C351085 /* ProfileTasteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91128BC853B838C335F9EE7D /* ProfileTasteView.swift */; };
 		50DA715E55A8E81AFF2D124E /* SmartSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39F3D72702A9E68026E0ABD7 /* SmartSearch.swift */; };
 		521BFE72A96B8F9B6BF18473 /* DebugPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FAC002394E9184FF7243713 /* DebugPreview.swift */; };
 		5222B71C6C3A9C5CFA34C389 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = F53CBBF554415347B1C735E8 /* GoogleSignIn */; };
@@ -101,7 +103,9 @@
 		86F2EF904F5EC6691CFF6C74 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 		8F1A9C2BF0DD82AD18D275C7 /* SlateShare.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = SlateShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		8F8ACB5DAA18890C20EAFAD3 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		91128BC853B838C335F9EE7D /* ProfileTasteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileTasteView.swift; sourceTree = "<group>"; };
 		97078D66BF1256768A956757 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
+		9A890AA927A430537E4968DB /* ProfileTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileTests.swift; sourceTree = "<group>"; };
 		A09DAAE469B2646B65E8FEF6 /* DiscoverHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoverHomeView.swift; sourceTree = "<group>"; };
 		A66AB274E3865469654D32DF /* SlateChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlateChrome.swift; sourceTree = "<group>"; };
 		AF2FF8F054673DFF516CE16C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -153,6 +157,7 @@
 				5E3E18EE42E8545800901F7D /* MainTabView.swift */,
 				5D8CB0102B13F385A9FD72B1 /* OnboardingView.swift */,
 				E5B4E40CD1CDA42725C7C75B /* PreviewsView.swift */,
+				91128BC853B838C335F9EE7D /* ProfileTasteView.swift */,
 				C381A4066D62242E5D4EE83D /* ProfileView.swift */,
 				CC76003A943697829D93B061 /* RootView.swift */,
 				3DB5343C5D793D62550226DD /* SearchView.swift */,
@@ -181,6 +186,7 @@
 			isa = PBXGroup;
 			children = (
 				C8EC58AE6CF376D492CAA51C /* GestureTests.swift */,
+				9A890AA927A430537E4968DB /* ProfileTests.swift */,
 			);
 			path = SlateUITests;
 			sourceTree = "<group>";
@@ -374,6 +380,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				FDEEDCCE6D84BD8C98AB68ED /* GestureTests.swift in Sources */,
+				0A0598F6E6E074FE8B8F9AA5 /* ProfileTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -409,6 +416,7 @@
 				F5915F8BF10D63B6E81D2169 /* Models.swift in Sources */,
 				E54CE7A371B6B76DCE17EB6C /* OnboardingView.swift in Sources */,
 				0761D332300CA61A6C4E3805 /* PreviewsView.swift in Sources */,
+				4AEEFD93A04CA4BE5C351085 /* ProfileTasteView.swift in Sources */,
 				AA6866761AA7FEF3033BFC39 /* ProfileView.swift in Sources */,
 				34379BF2E1C89C8147B35959 /* RootView.swift in Sources */,
 				72FA1E4E12D14DDB979461F8 /* SearchView.swift in Sources */,

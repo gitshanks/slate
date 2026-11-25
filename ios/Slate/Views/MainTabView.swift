@@ -8,6 +8,7 @@ enum SlateRoute: Hashable {
     case catalog(CatalogTitle)
     case person(Int)
     case results(String)
+    case settings
 }
 
 struct MainTabView: View {
@@ -60,7 +61,8 @@ struct MainTabView: View {
                 }
             ),
             profileIsOpen: showProfile,
-            showsTopBar: showProfile || selection != .previews,
+            // Previews and the profile run edge to edge, with no top bar.
+            showsTopBar: !showProfile && selection != .previews,
             showsSearch: !showProfile,
             viewMode: !showProfile && selection == .library ? $viewMode : nil,
             onLogo: {
@@ -98,6 +100,7 @@ struct MainTabView: View {
                                 case .catalog(let title): CatalogDestination(title: title)
                                 case .person(let id): PersonView(personId: id)
                                 case .results(let query): SearchResultsScreen(query: query)
+                                case .settings: ProfileSettingsView()
                                 }
                             }
                     }
@@ -281,11 +284,30 @@ struct MainTabView: View {
     @ViewBuilder
     private func screen(_ key: String) -> some View {
         if key == "profile" {
-            ProfileView(onOpenShelf: { value in
-                shelf = value
-                showProfile = false
-                selection = .library
-            })
+            ProfileView(
+                onOpenShelf: { value in
+                    shelf = value
+                    viewMode = .shelf
+                    showProfile = false
+                    selection = .library
+                },
+                onOpenSpace: {
+                    viewMode = .space
+                    showProfile = false
+                    selection = .library
+                },
+                onOpenLists: {
+                    showProfile = false
+                    selection = .lists
+                },
+                onSettings: { push(.settings) },
+                onFind: {
+                    showProfile = false
+                    selection = .library
+                    search.activate()
+                },
+                onImport: { importingHistory = true }
+            )
         } else {
             rootScreen(SlateTab(rawValue: key) ?? .library)
         }
@@ -346,6 +368,7 @@ private struct PreviewsSearchSheet: View {
                 case .catalog(let title): CatalogDestination(title: title)
                 case .person(let id): PersonView(personId: id)
                 case .results(let query): SearchResultsScreen(query: query)
+                case .settings: ProfileSettingsView()
                 }
             }
         }

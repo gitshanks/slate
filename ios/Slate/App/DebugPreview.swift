@@ -8,7 +8,8 @@ import UIKit
 /// `-slateTab discover|lists|profile`, `-slateShelf all|watching|watched`,
 /// `-slateCount <n>` (library size), `-slateSheet filters`,
 /// `-slateFormat movie|tv`, `-slateMoveShelf <index>` (move the shelf selector
-/// after a moment) and `-slateSlowLiquid <factor>` (slow the selector down).
+/// after a moment), `-slateSlowLiquid <factor>` (slow the selector down) and
+/// `-slateTaste empty` (the profile of a brand-new account).
 enum SlatePreview {
     private static var defaults: UserDefaults { .standard }
 
@@ -94,6 +95,68 @@ enum SlatePreview {
                 seasons: nil
             )
         }
+    }
+
+    /// The profile's numbers for the preview library, counted roughly the way
+    /// the server does (`lib/profile-taste-core.ts`).
+    static func taste(_ titles: [SlateTitle]) -> ProfileTaste {
+        let empty = defaults.string(forKey: "slateTaste") == "empty"
+        let library = empty ? [] : titles
+        let watched = library.filter { $0.status == .watched }
+        let minutes = watched.reduce(0) { $0 + ($1.mediaType == .movie ? ($1.runtime ?? 0) : 8 * 45) }
+        var tally: [String: Int] = [:]
+        for title in watched {
+            for genre in title.genres ?? [] {
+                let name = genre.name == "Science Fiction" ? "Sci-fi" : genre.name == "Action & Adventure" ? "Action" : genre.name
+                tally[name, default: 0] += 1
+            }
+        }
+        let tags = max(1, tally.values.reduce(0, +))
+        let genres = tally.sorted { $0.value > $1.value || ($0.value == $1.value && $0.key < $1.key) }
+            .prefix(5)
+            .map { ProfileTaste.GenreShare(name: $0.key, share: Double($0.value) / Double(tags)) }
+        let loved = watched.filter { $0.rating == 3 }.count
+        let liked = watched.filter { $0.rating == 2 }.count
+        let disliked = watched.filter { $0.rating == 1 }.count
+        let rated = loved + liked + disliked
+        var top = watched.prefix(4).map(ProfileTaste.Poster.init)
+        if !top.isEmpty {
+            top[0] = ProfileTaste.Poster(
+                id: top[0].id, tmdbId: top[0].tmdbId, mediaType: top[0].mediaType, title: top[0].title,
+                posterPath: top[0].posterPath, backdropPath: "/i5E9H7Ik0u61ylDDTbmUpTL3Yw.jpg",
+                year: top[0].year, status: top[0].status, rating: top[0].rating
+            )
+        }
+        let watching = library.filter { $0.status == .watching }.prefix(2).map { title -> ProfileTaste.Poster in
+            var poster = ProfileTaste.Poster(title)
+            if title.mediaType == .tv {
+                poster.progressLabel = "Season 2, episode 4 of 10"
+                poster.progress = 0.4
+            }
+            return poster
+        }
+        return ProfileTaste(
+            top: top,
+            hours: minutes / 60,
+            hoursThisYear: minutes / 150,
+            counts: .init(
+                watched: watched.count,
+                watching: library.filter { $0.status == .watching }.count,
+                upNext: library.filter { $0.status == .want }.count,
+                lists: empty ? 0 : lists.count
+            ),
+            total: library.filter { $0.status != .dropped }.count,
+            watching: Array(watching),
+            recent: watched.suffix(4).reversed().map(ProfileTaste.Poster.init),
+            films: watched.filter { $0.mediaType == .movie }.count,
+            shows: watched.filter { $0.mediaType == .tv }.count,
+            genres: Array(genres),
+            ratings: rated >= 5
+                ? .init(loved: Double(loved) / Double(rated), liked: Double(liked) / Double(rated), disliked: Double(disliked) / Double(rated), rated: rated, verdict: "Balanced")
+                : nil,
+            year: .init(year: 2026, months: empty ? Array(repeating: 0, count: 12) : [3, 2, 5, 4, 2, 3, 6, 4, 3, 2, 4, 0], total: empty ? 0 : 38),
+            tagline: genres.count >= 2 && watched.count >= 5 ? "Mostly \(genres[0].name.lowercased()) and \(genres[1].name.lowercased())" : nil
+        )
     }
 
     /// A catalogue title as adding it would save it.

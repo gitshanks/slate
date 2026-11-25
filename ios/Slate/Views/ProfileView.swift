@@ -2,7 +2,9 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-struct ProfileView: View {
+/// Settings, behind the gear on the profile: who you are, sharing,
+/// appearance and the account (the web's /profile/settings).
+struct ProfileSettingsView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var displayName = ""
@@ -13,7 +15,6 @@ struct ProfileView: View {
     @State private var saveTask: Task<Void, Never>?
     @State private var copied = false
     @State private var deleting = false
-    var onOpenShelf: (Shelf) -> Void = { _ in }
     @FocusState private var focused: Field?
 
     private enum Field { case displayName, username }
@@ -77,16 +78,6 @@ struct ProfileView: View {
                         .foregroundStyle(SlatePalette.mutedText)
                         .padding(.top, 10)
                 }
-
-                // What is on each shelf: a tap opens it in the Library.
-                HStack(spacing: 0) {
-                    shelfCount("Up next", .upNext, first: true)
-                    shelfCount("Watching", .watching)
-                    shelfCount("Watched", .watched)
-                }
-                .overlay(alignment: .top) { Rectangle().fill(SlatePalette.border.opacity(0.6)).frame(height: 1) }
-                .overlay(alignment: .bottom) { Rectangle().fill(SlatePalette.border.opacity(0.6)).frame(height: 1) }
-                .padding(.top, 20)
 
                 settingsGroup("Sharing") {
                     settingsRow(
@@ -195,7 +186,8 @@ struct ProfileView: View {
             .frame(maxWidth: .infinity)
         }
         .background(SlatePalette.background)
-        .toolbar(.hidden, for: .navigationBar)
+        .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $deleting) { DeleteAccountSheet() }
         .onAppear { hydrate() }
         .onChange(of: displayName) { _, _ in scheduleSave() }
@@ -212,30 +204,6 @@ struct ProfileView: View {
         .onChange(of: focused) { old, new in
             if old != nil && new == nil { scheduleSave(immediate: true) }
         }
-    }
-
-    private func shelfCount(_ label: String, _ shelf: Shelf, first: Bool = false) -> some View {
-        Button { onOpenShelf(shelf) } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                Text("\(model.titles.filter { $0.status == shelf.status }.count)")
-                    .font(.system(size: 28, weight: .semibold))
-                    .tracking(-1.1)
-                    .monospacedDigit()
-                    .foregroundStyle(SlatePalette.text)
-                Text(label)
-                    .font(.system(size: 13))
-                    .foregroundStyle(SlatePalette.mutedText)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, first ? 0 : 16)
-            .padding(.vertical, 20)
-            .overlay(alignment: .leading) {
-                if !first { Rectangle().fill(SlatePalette.border.opacity(0.6)).frame(width: 1) }
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(SlatePressStyle())
-        .accessibilityElement(children: .combine)
     }
 
     /// A quiet label over one hairlined card (`components/settings-group.tsx`).

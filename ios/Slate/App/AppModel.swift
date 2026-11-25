@@ -20,6 +20,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var lists: [SlateList] = []
     @Published private(set) var posterColumns = LandingBackdrop.fallback.posterColumns
     @Published private(set) var avatarData: Data?
+    /// The profile's numbers, from the server; nil until first read.
+    @Published private(set) var taste: ProfileTaste?
+    @Published private(set) var tasteFailed = false
     @Published var presentedError: String?
     @Published var inboundSharedText: String?
     @Published private(set) var newEpisodes: [NewEpisode] = []
@@ -351,6 +354,38 @@ final class AppModel: ObservableObject {
         try persist()
     }
 
+    func loadTaste() async {
+        #if DEBUG
+        if SlatePreview.isOn {
+            taste = SlatePreview.taste(titles)
+            return
+        }
+        #endif
+        do {
+            taste = try await authenticated { try await api.profileTaste(accessToken: $0) }
+            tasteFailed = false
+        } catch {
+            tasteFailed = taste == nil
+        }
+    }
+
+    /// Save the Top 4 in order; the profile shows it at once and the
+    /// server's copy replaces it when it answers.
+    func setTopTitles(_ ids: [String]) async throws {
+        let previous = taste
+        taste?.top = ids.compactMap { id in titles.first { $0.id == id }.map(ProfileTaste.Poster.init) }
+        #if DEBUG
+        if SlatePreview.isOn { return }
+        #endif
+        do {
+            _ = try await authenticated { try await api.setTopTitles(ids, accessToken: $0) }
+        } catch {
+            taste = previous
+            throw error
+        }
+        await loadTaste()
+    }
+
     func uploadAvatar(data: Data, mime: String) async throws {
         let url: URL? = try await authenticated {
             try await api.uploadAvatar(data: data, mime: mime, accessToken: $0)
@@ -585,6 +620,7 @@ final class AppModel: ObservableObject {
     private func clearLocalSession() {
         tokens = nil
         profile = nil
+        taste = nil
         avatarData = nil
         titles = []
         lists = []

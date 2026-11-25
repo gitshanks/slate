@@ -112,6 +112,16 @@ actor APIClient {
         try await send(path: "me", accessToken: accessToken)
     }
 
+    /// The numbers on the profile: Top 4, hours, shelves, now and taste.
+    func profileTaste(accessToken: String) async throws -> ProfileTaste {
+        try await send(path: "me/taste", accessToken: accessToken)
+    }
+
+    /// Replace the Top 4, in order. Returns the ids the server kept.
+    func setTopTitles(_ ids: [String], accessToken: String) async throws -> TopTitlesSaved {
+        try await send(path: "me/top", method: "PUT", accessToken: accessToken, body: ["ids": ids])
+    }
+
     func updateProfile(
         displayName: String,
         username: String,
