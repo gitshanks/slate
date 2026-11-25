@@ -20,6 +20,7 @@ struct RootView: View {
             }
         }
         .animation(.smooth(duration: 0.42), value: model.state)
+        .overlay { SlateToastLayer() }
         .alert("Slate", isPresented: errorBinding) {
             Button("OK", role: .cancel) { model.presentedError = nil }
         } message: {

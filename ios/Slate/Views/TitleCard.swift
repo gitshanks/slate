@@ -325,6 +325,7 @@ struct TitleCard: View {
         .buttonStyle(SlatePressStyle())
         .padding(12)
         .accessibilityLabel("Close title details")
+        .accessibilityIdentifier("card.close")
     }
 
     private var facts: some View {
@@ -382,14 +383,19 @@ struct TitleCard: View {
     private func savedActions(_ current: SlateTitle) -> some View {
         FlowLayout(spacing: 8) {
             Menu {
-                ForEach([LibraryStatus.want, .watching, .watched]) { status in
-                    Button { Task { _ = try? await model.setStatus(titleId: current.id, status: status) } } label: {
-                        if status == current.status { Label(status.label, systemImage: "checkmark") } else { Text(status.label) }
+                // The web's `StatusPill`: every shelf, Dropped included.
+                Picker("Shelf", selection: Binding(get: { current.status }, set: { status in
+                    Task {
+                        do { _ = try await model.setStatus(titleId: current.id, status: status) }
+                        catch { SlateToasts.shared.show(error.localizedDescription, error: true) }
                     }
+                })) {
+                    ForEach(LibraryStatus.allCases) { Text($0.label).tag($0) }
                 }
             } label: {
                 pill(current.status.label, trailingIcon: "chevron.down", highlighted: true)
             }
+            .accessibilityIdentifier("card.shelf")
             Menu {
                 ratingButton(current, 3, "Love")
                 ratingButton(current, 2, "Like")
@@ -422,12 +428,31 @@ struct TitleCard: View {
             } else {
                 Menu {
                     ForEach([LibraryStatus.want, .watching, .watched]) { status in
-                        Button(status.label) { Task { await save(status) } }
+                        Button(status.label) {
+                            Task {
+                                if let title = await save(status) {
+                                    SlateToasts.shared.show("In \(title.status.label)")
+                                }
+                            }
+                        }
                     }
                 } label: {
-                    pill(adding ? "Adding…" : "Add to library", icon: "plus", trailingIcon: "chevron.down")
+                    if adding {
+                        HStack(spacing: 6) {
+                            ProgressView().controlSize(.mini).tint(SlatePalette.mutedText)
+                            Text("Adding…").font(.system(size: 13, weight: .medium))
+                        }
+                        .foregroundStyle(SlatePalette.text.opacity(0.85))
+                        .padding(.horizontal, 14)
+                        .frame(height: 38)
+                        .background(SlatePalette.background.opacity(0.55), in: .capsule)
+                        .overlay { Capsule().stroke(SlatePalette.border, lineWidth: 1) }
+                    } else {
+                        pill("Add to library", icon: "plus", trailingIcon: "chevron.down")
+                    }
                 }
                 .disabled(adding)
+                .accessibilityLabel(adding ? "Adding \(info.title)" : "Add \(info.title) to library")
                 Button {
                     Task { if await save(.want) != nil { sheet = .lists } }
                 } label: { pill("Add to list", icon: "text.badge.plus") }
@@ -618,10 +643,10 @@ struct TitleCard: View {
         defer { adding = false }
         do {
             let title = try await model.addCatalogTitle(tmdbId: item.tmdbId, mediaType: item.mediaType, status: status)
-            savedHere = title
+            withAnimation(.smooth(duration: 0.25)) { savedHere = title }
             return title
         } catch {
-            model.presentedError = error.localizedDescription
+            SlateToasts.shared.show(error.localizedDescription, error: true)
             return nil
         }
     }

@@ -54,6 +54,7 @@ route on this branch, so it only works once the web app is deployed with it.
 | Web | iOS before | Status |
 |---|---|---|
 | One trailer a screen, one swipe a trailer, each in the same place; why it's here, name, year, type, genre, score; Up Next, add to a list, details, pause, sound | none | done, from the public feed (`/api/public/previews`) |
+| Up Next shows Adding…, a toast, then the shelf it is on with every shelf to move it; (i) opens the title card | Up Next, then a filled pill; (i) opened the page | done |
 | "Based on your library" trailers and learning from what you skip | — | not matched: the signed-in feed and its learning are read from the web session; a native route is still to write |
 
 ## Lists

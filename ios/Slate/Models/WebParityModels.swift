@@ -99,6 +99,10 @@ struct PreviewItem: Decodable, Identifiable, Hashable {
 
     var id: String { key }
     var key: String { "\(mediaType.rawValue):\(tmdbId)" }
+    /// The trailer's title as a catalogue poster, to open its card.
+    var railItem: DiscoverRailItem {
+        DiscoverRailItem(tmdbId: tmdbId, mediaType: mediaType, title: title, posterPath: posterPath, releaseDate: releaseDate, saved: false)
+    }
     var year: String? { releaseDate.flatMap { $0.isEmpty ? nil : String($0.prefix(4)) } }
     var backdropURL: URL? { backdropPath.flatMap { URL(string: "https://image.tmdb.org/t/p/w1280\($0)") } }
     var posterURL: URL? { posterPath.flatMap { URL(string: "https://image.tmdb.org/t/p/w500\($0)") } }

@@ -18,6 +18,7 @@
 		31C26521BEA470A78A5FE53B /* WebParityModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16D803323D7A8B80629A926B /* WebParityModels.swift */; };
 		34379BF2E1C89C8147B35959 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC76003A943697829D93B061 /* RootView.swift */; };
 		4067D925F11F17AA15759EF8 /* SlateApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 684C3A6D70FBBD57AA4A098E /* SlateApp.swift */; };
+		43E8632C2299D87CEA72EB48 /* SlateToast.swift in Sources */ = {isa = PBXBuildFile; fileRef = F076755A28E8EA15CCCD8366 /* SlateToast.swift */; };
 		4503A99F0DDEB1D2D32FFB77 /* ListsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F13C29F2E10537F5EC01A70D /* ListsView.swift */; };
 		46971A2142727CD97173FAB0 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = 81A172791584050D093B6E0E /* GRDB */; };
 		50DA715E55A8E81AFF2D124E /* SmartSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39F3D72702A9E68026E0ABD7 /* SmartSearch.swift */; };
@@ -115,6 +116,7 @@
 		D894A56720A4907256863B27 /* Slate.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Slate.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D9240939ED4336FFF94ADAEB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		E5B4E40CD1CDA42725C7C75B /* PreviewsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewsView.swift; sourceTree = "<group>"; };
+		F076755A28E8EA15CCCD8366 /* SlateToast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlateToast.swift; sourceTree = "<group>"; };
 		F13C29F2E10537F5EC01A70D /* ListsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListsView.swift; sourceTree = "<group>"; };
 		F3261327B4DFFD4F9354FEE4 /* TitleCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TitleCard.swift; sourceTree = "<group>"; };
 		F5252B860EEF0F5C85AA35B6 /* ImageCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageCache.swift; sourceTree = "<group>"; };
@@ -156,6 +158,7 @@
 				3DB5343C5D793D62550226DD /* SearchView.swift */,
 				C0E5DD68D24D3565128F1EDD /* SignInView.swift */,
 				A66AB274E3865469654D32DF /* SlateChrome.swift */,
+				F076755A28E8EA15CCCD8366 /* SlateToast.swift */,
 				39F3D72702A9E68026E0ABD7 /* SmartSearch.swift */,
 				F3261327B4DFFD4F9354FEE4 /* TitleCard.swift */,
 				4BBB92CB283BD8A52070405C /* TitleDetailView.swift */,
@@ -412,6 +415,7 @@
 				65BD63804076B0857DF23AC3 /* SignInView.swift in Sources */,
 				4067D925F11F17AA15759EF8 /* SlateApp.swift in Sources */,
 				8FAD13177B4739FB58312363 /* SlateChrome.swift in Sources */,
+				43E8632C2299D87CEA72EB48 /* SlateToast.swift in Sources */,
 				50DA715E55A8E81AFF2D124E /* SmartSearch.swift in Sources */,
 				86B3978602EEE497CD88BF33 /* TitleCard.swift in Sources */,
 				CBBF3DEAE826423CD9D47599 /* TitleDetailView.swift in Sources */,

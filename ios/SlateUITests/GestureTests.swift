@@ -83,9 +83,12 @@ final class GestureTests: XCTestCase {
         sleep(1)
         XCTAssertFalse(close.exists, "a tap on a moving wall opened a title")
 
-        // At rest, a tap on the poster in the middle opens its card.
-        sleep(1)
-        middle.tap()
+        // At rest, a tap on the poster nearest the middle opens its card.
+        sleep(2)
+        let center = CGPoint(x: space.frame.midX, y: space.frame.midY)
+        let posters = space.buttons.allElementsBoundByIndex.filter { space.frame.contains($0.frame) }
+        let nearest = try XCTUnwrap(posters.min { hypot($0.frame.midX - center.x, $0.frame.midY - center.y) < hypot($1.frame.midX - center.x, $1.frame.midY - center.y) })
+        nearest.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap()
         XCTAssertTrue(close.waitForExistence(timeout: 3), "a tap at rest did not open the title")
         sleep(1)
         screenshot(app, "space-card")
@@ -101,5 +104,84 @@ final class GestureTests: XCTestCase {
         sleep(1)
         screenshot(app, "discover-card")
         XCTAssertFalse(app.navigationBars.buttons["Back"].exists, "Discover pushed a page")
+    }
+
+    // MARK: Adding, as on the web
+
+    /// The button on the trailer now on screen whose label starts so.
+    private func onScreenButton(_ app: XCUIApplication, _ prefix: String) -> XCUIElement? {
+        let screen = app.windows.firstMatch.frame
+        let matches = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).allElementsBoundByIndex
+        return matches.first { screen.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
+    }
+
+    /// A menu's item, not a tab or chip of the same name behind it.
+    private func menuItem(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+        app.collectionViews.buttons[label].firstMatch
+    }
+
+    func testPreviewsUpNextSavesThenShowsTheShelf() throws {
+        let app = launch(["-slateTab", "previews"])
+        XCTAssertTrue(app.descendants(matching: .any)["previews.trailer"].waitForExistence(timeout: 20))
+        sleep(2)
+        let save = try XCTUnwrap(onScreenButton(app, "Save "), "Up Next on screen")
+        save.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Adding'")).firstMatch.waitForExistence(timeout: 1), "no Adding… state")
+        screenshot(app, "previews-adding")
+        let toast = app.descendants(matching: .any).matching(identifier: "slate.toast").firstMatch
+        XCTAssertTrue(toast.waitForExistence(timeout: 4), "no toast")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'is in your library'")).firstMatch.exists, "the toast does not say so")
+        let shelf = app.buttons["previews.shelf"].firstMatch
+        XCTAssertTrue(shelf.waitForExistence(timeout: 2), "the shelf pill did not replace Up Next")
+        XCTAssertTrue(shelf.label.contains("is in Up Next"), shelf.label)
+        screenshot(app, "previews-saved")
+        shelf.tap()
+        let watching = menuItem(app, "Watching")
+        XCTAssertTrue(watching.waitForExistence(timeout: 2), "the shelves did not open")
+        XCTAssertTrue(menuItem(app, "Dropped").exists, "Dropped is missing from the shelves")
+        screenshot(app, "previews-shelves")
+        watching.tap()
+        let moved = app.buttons.matching(NSPredicate(format: "label CONTAINS 'is in Watching'")).firstMatch
+        XCTAssertTrue(moved.waitForExistence(timeout: 2), "the shelf did not change")
+    }
+
+    func testPreviewsInfoOpensTheCard() throws {
+        let app = launch(["-slateTab", "previews"])
+        XCTAssertTrue(app.descendants(matching: .any)["previews.trailer"].waitForExistence(timeout: 20))
+        sleep(2)
+        let info = try XCTUnwrap(onScreenButton(app, "View details for "), "(i) on screen")
+        info.tap()
+        let close = app.buttons["card.close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 3), "(i) did not open the card")
+        XCTAssertFalse(app.navigationBars.firstMatch.exists, "(i) opened a page")
+        sleep(1)
+        screenshot(app, "previews-card")
+        close.tap()
+        sleep(1)
+        XCTAssertFalse(close.exists, "the card did not close")
+    }
+
+    func testDiscoverCardAddsToAShelf() throws {
+        let app = launch(["-slateTab", "discover"])
+        // A poster not yet saved: the second rail's first.
+        let posters = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Open '"))
+        XCTAssertTrue(posters.firstMatch.waitForExistence(timeout: 20))
+        sleep(1)
+        posters.firstMatch.tap()
+        let add = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Add ' AND label ENDSWITH ' to library'")).firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 3), "no Add to library")
+        add.tap()
+        let watching = menuItem(app, "Watching")
+        XCTAssertTrue(watching.waitForExistence(timeout: 2), "the shelves did not open")
+        watching.tap()
+        let toast = app.descendants(matching: .any).matching(identifier: "slate.toast").firstMatch
+        XCTAssertTrue(toast.waitForExistence(timeout: 4), "no toast")
+        sleep(1)
+        screenshot(app, "discover-added")
+        XCTAssertTrue(app.staticTexts["In Watching"].exists, "the toast does not name the shelf")
+        XCTAssertTrue(app.buttons["Remove from library"].waitForExistence(timeout: 2), "the card did not switch to the saved controls")
+        // The shelf pill on the card opens every shelf.
+        app.buttons["card.shelf"].firstMatch.tap()
+        XCTAssertTrue(menuItem(app, "Dropped").waitForExistence(timeout: 2), "the card's shelves did not open")
     }
 }

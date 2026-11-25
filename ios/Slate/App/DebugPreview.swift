@@ -96,6 +96,19 @@ enum SlatePreview {
         }
     }
 
+    /// A catalogue title as adding it would save it.
+    static func added(tmdbId: Int, mediaType: MediaType, status: LibraryStatus) -> SlateTitle {
+        SlateTitle(
+            id: "added-\(mediaType.rawValue)-\(tmdbId)", tmdbId: tmdbId, mediaType: mediaType,
+            title: "Added title", originalTitle: nil, overview: "A made-up title for checking layouts.", posterPath: "/\(posters[0]).jpg",
+            backdropPath: nil, releaseDate: "2026-01-01", runtime: 110, genres: [genres[0]], status: status,
+            rating: nil, review: nil, favorite: false, addedAt: "2026-11-24T00:00:00Z", watchedAt: nil,
+            updatedAt: "2026-11-24T00:00:00Z", position: 0, tmdbRating: 7, tmdbVoteCount: 100, imdbId: nil,
+            imdbRating: nil, imdbVotes: nil, rottenTomatoesScore: nil, metacriticScore: nil,
+            currentSeason: nil, currentEpisode: nil, seasons: nil
+        )
+    }
+
     static var newEpisodes: [NewEpisode] {
         let today = Date()
         let format = DateFormatter()

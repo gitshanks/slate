@@ -179,6 +179,14 @@ final class AppModel: ObservableObject {
         mediaType: MediaType,
         status: LibraryStatus = .want
     ) async throws -> SlateTitle {
+        #if DEBUG
+        if SlatePreview.isOn {
+            try await Task.sleep(for: .milliseconds(1500))
+            let added = SlatePreview.added(tmdbId: tmdbId, mediaType: mediaType, status: status)
+            titles.append(added)
+            return added
+        }
+        #endif
         let title: SlateTitle = try await authenticated {
             try await api.addCatalogTitle(
                 tmdbId: tmdbId,
@@ -197,7 +205,13 @@ final class AppModel: ObservableObject {
     }
 
     func setStatus(titleId: String, status: LibraryStatus) async throws -> SlateTitle {
-        try await mutateTitle { accessToken in
+        #if DEBUG
+        if SlatePreview.isOn, let index = titles.firstIndex(where: { $0.id == titleId }) {
+            titles[index].status = status
+            return titles[index]
+        }
+        #endif
+        return try await mutateTitle { accessToken in
             try await api.updateTitleStatus(id: titleId, status: status, accessToken: accessToken)
         }
     }

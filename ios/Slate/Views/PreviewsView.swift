@@ -6,6 +6,7 @@ import WebKit
 /// and its actions: Up Next, add to a list, details, pause and sound.
 struct PreviewsScreen: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var cards: TitleCardController
     @State private var items: [PreviewItem] = []
     @State private var current: String?
     @State private var batch = 0
@@ -13,7 +14,6 @@ struct PreviewsScreen: View {
     @State private var failed = false
     @State private var playing = true
     @State private var muted = true
-    @State private var detail: PreviewItem?
     @State private var seed = UUID().uuidString.replacingOccurrences(of: "-", with: "")
 
     var body: some View {
@@ -23,6 +23,12 @@ struct PreviewsScreen: View {
         // and kept inside each slide instead, so it never shifts a page.
         GeometryReader { proxy in
             let insets = proxy.safeAreaInsets
+            // A card opens in the space between the status bar and the dock.
+            let screen = proxy.frame(in: .global)
+            let region = CGRect(
+                x: screen.minX, y: screen.minY,
+                width: screen.width, height: max(0, screen.height - SlateMetrics.dockHeight - 12)
+            )
             ZStack {
                 SlatePalette.background
                 if items.isEmpty {
@@ -48,7 +54,9 @@ struct PreviewsScreen: View {
                                     insets: insets,
                                     onTogglePlay: { playing.toggle() },
                                     onToggleSound: { muted.toggle() },
-                                    onDetails: { detail = item }
+                                    onDetails: { anchor in
+                                        cards.present(catalog: item.railItem, anchor: anchor, region: region)
+                                    }
                                 )
                                 .containerRelativeFrame([.horizontal, .vertical])
                                 .id(item.id)
@@ -60,17 +68,13 @@ struct PreviewsScreen: View {
                     .scrollTargetBehavior(.paging)
                     .scrollPosition(id: $current)
                     .scrollIndicators(.hidden)
+                    .scrollDisabled(cards.presentation != nil)
                     .accessibilityIdentifier("previews.feed")
                 }
             }
             .ignoresSafeArea()
         }
         .task { if items.isEmpty { await load() } }
-        .sheet(item: $detail) { item in
-            NavigationStack {
-                CatalogDestinationByID(mediaType: item.mediaType, tmdbId: item.tmdbId)
-            }
-        }
     }
 
     private func load() async {
@@ -103,8 +107,12 @@ private struct PreviewSlide: View {
     let insets: EdgeInsets
     let onTogglePlay: () -> Void
     let onToggleSound: () -> Void
-    let onDetails: () -> Void
+    /// Opens the title's card, beside the button on a wide screen.
+    let onDetails: (CGRect) -> Void
     @State private var adding = false
+    @State private var openingCard = false
+    /// The shelf just picked, shown before the server answers.
+    @State private var pendingStatus: LibraryStatus?
     @State private var listPicker: SlateTitle?
 
     private var saved: SlateTitle? {
@@ -162,7 +170,11 @@ private struct PreviewSlide: View {
                     circleButton("text.badge.plus", label: "Add \(item.title) to a list") {
                         Task { await openListPicker() }
                     }
-                    circleButton("info.circle", label: "View details for \(item.title)", action: onDetails)
+                    circleButton("info.circle", label: "View details for \(item.title)") { openingCard = true }
+                        .modifier(FrameReporter(active: openingCard) { frame in
+                            openingCard = false
+                            onDetails(frame)
+                        })
                     Spacer(minLength: 0)
                     circleButton(playing ? "pause.fill" : "play.fill", label: playing ? "Pause previews" : "Play previews", quiet: true, action: onTogglePlay)
                     circleButton(muted ? "speaker.slash" : "speaker.wave.2", label: muted ? "Unmute previews" : "Mute previews", quiet: true, action: onToggleSound)
@@ -194,39 +206,66 @@ private struct PreviewSlide: View {
         }
     }
 
+    /// The web's `SaveControl`: Up Next until the title is saved, then the
+    /// shelf it is on, which opens the shelves to move it.
     @ViewBuilder
     private var saveControl: some View {
         if let saved {
+            let status = pendingStatus ?? saved.status
             Menu {
-                ForEach([LibraryStatus.want, .watching, .watched]) { status in
-                    Button(status.label) { Task { _ = try? await model.setStatus(titleId: saved.id, status: status) } }
+                Picker("Shelf", selection: Binding(get: { status }, set: { move(saved, to: $0) })) {
+                    ForEach(LibraryStatus.allCases) { Text($0.label).tag($0) }
                 }
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "checkmark").font(.system(size: 13, weight: .bold))
-                    Text(saved.status.label).font(.system(size: 15, weight: .semibold))
+                    Text(status.label).font(.system(size: 15, weight: .semibold))
+                    Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).opacity(0.6)
                 }
-                .foregroundStyle(SlatePalette.onAccent)
+                .foregroundStyle(SlatePalette.accent)
                 .padding(.horizontal, 18)
                 .frame(height: 44)
-                .background(SlatePalette.accent, in: .capsule)
+                .background(SlatePalette.accent.opacity(0.1), in: .capsule)
+                .overlay { Capsule().stroke(SlatePalette.accent.opacity(0.25), lineWidth: 1) }
             }
+            .accessibilityLabel("\(item.title) is in \(status.label). Change shelf")
+            .accessibilityIdentifier("previews.shelf")
+            .transition(.opacity.combined(with: .scale(scale: 0.96)))
         } else {
             Button {
-                Task { await save(.want) }
+                Task {
+                    if await save(.want) != nil {
+                        SlateToasts.shared.show("\(item.title) is in your library")
+                    }
+                }
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: adding ? "ellipsis" : "plus").font(.system(size: 14, weight: .bold))
-                    Text("Up Next").font(.system(size: 15, weight: .semibold))
+                    if adding {
+                        ProgressView().controlSize(.small).tint(SlatePalette.onAccent)
+                    } else {
+                        Image(systemName: "plus").font(.system(size: 14, weight: .bold))
+                    }
+                    Text(adding ? "Adding…" : "Up Next").font(.system(size: 15, weight: .semibold))
                 }
                 .foregroundStyle(SlatePalette.onAccent)
                 .padding(.horizontal, 18)
                 .frame(height: 44)
                 .background(SlatePalette.accent, in: .capsule)
+                .opacity(adding ? 0.6 : 1)
             }
             .buttonStyle(SlatePressStyle())
             .disabled(adding)
-            .accessibilityLabel("Save \(item.title) to Up Next")
+            .accessibilityLabel(adding ? "Adding \(item.title)" : "Save \(item.title) to Up Next")
+            .transition(.opacity.combined(with: .scale(scale: 0.96)))
+        }
+    }
+
+    private func move(_ title: SlateTitle, to status: LibraryStatus) {
+        guard status != (pendingStatus ?? title.status) else { return }
+        pendingStatus = status
+        Task {
+            do { _ = try await model.setStatus(titleId: title.id, status: status) }
+            catch { SlateToasts.shared.show(error.localizedDescription, error: true) }
+            pendingStatus = nil
         }
     }
 
@@ -247,11 +286,13 @@ private struct PreviewSlide: View {
     private func save(_ status: LibraryStatus) async -> SlateTitle? {
         if let saved { return saved }
         adding = true
-        defer { adding = false }
         do {
-            return try await model.addCatalogTitle(tmdbId: item.tmdbId, mediaType: item.mediaType, status: status)
+            let title = try await model.addCatalogTitle(tmdbId: item.tmdbId, mediaType: item.mediaType, status: status)
+            withAnimation(.smooth(duration: 0.25)) { adding = false }
+            return title
         } catch {
-            model.presentedError = error.localizedDescription
+            adding = false
+            SlateToasts.shared.show(error.localizedDescription, error: true)
             return nil
         }
     }
