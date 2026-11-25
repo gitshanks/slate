@@ -20,6 +20,16 @@ settings:
     GOOGLE_IOS_CLIENT_ID: 712869496808-nounasfl9qtcsdjesijtmk25eptvo416.apps.googleusercontent.com
     GOOGLE_SERVER_CLIENT_ID: ""
     GOOGLE_REVERSED_CLIENT_ID: com.googleusercontent.apps.712869496808-nounasfl9qtcsdjesijtmk25eptvo416
+schemes:
+  Slate:
+    build:
+      targets:
+        Slate: all
+    test:
+      targets:
+        - SlateUITests
+    archive:
+      config: Release
 targets:
   Slate:
     type: application
@@ -66,6 +76,7 @@ targets:
           UIColorName: LaunchBackground
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
+        CADisableMinimumFrameDurationOnPhone: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         UISupportedInterfaceOrientations~ipad:
@@ -73,6 +84,19 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
+  SlateUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: SlateUITests
+    dependencies:
+      - target: Slate
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: space.s1ate.app.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
   SlateShare:
     type: app-extension
     platform: iOS

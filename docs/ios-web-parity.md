@@ -37,7 +37,7 @@ route on this branch, so it only works once the web app is deployed with it.
 |---|---|---|
 | Four posters a row on a phone, a border in the shelf's tone, and under each the title, the shelf in small capitals and the year | three, posters only | done |
 | Typing in the search field narrows the shelf | none | done |
-| Space: every poster on one wrapping canvas, swelling near the middle | none | done (drag and pinch; details open as the title page rather than a card on the canvas) |
+| Space: every poster on one wrapping canvas, swelling near the middle | none | done (drag, glide and pinch; a tap opens a title only when the wall is at rest) |
 | Empty slate: Add a title, Pick a few, Import history | Add a title, Add from a link | done |
 | Under five titles: "Pick a few" and "Import history" | Find titles, Add from a link | done (both need deploy) |
 
@@ -47,12 +47,13 @@ route on this branch, so it only works once the web app is deployed with it.
 |---|---|---|
 | "Discover" / "Find what's next", then Based on your library, Trending this week, Now playing | rails including one per streaming service | done (the service rails belong to the TV app) |
 | Type and year under each poster | posters only | done |
+| A poster opens the title card, with Add to library and Add to list for a title not yet saved | a pushed page | done |
 
 ## Previews (a new tab)
 
 | Web | iOS before | Status |
 |---|---|---|
-| One trailer a screen, swiped; why it's here, name, year, type, genre, score; Up Next, add to a list, details, pause, sound | none | done, from the public feed (`/api/public/previews`) |
+| One trailer a screen, one swipe a trailer, each in the same place; why it's here, name, year, type, genre, score; Up Next, add to a list, details, pause, sound | none | done, from the public feed (`/api/public/previews`) |
 | "Based on your library" trailers and learning from what you skip | — | not matched: the signed-in feed and its learning are read from the web session; a native route is still to write |
 
 ## Lists
@@ -90,7 +91,7 @@ route on this branch, so it only works once the web app is deployed with it.
 |---|---|---|
 | Share a title ("Thought you might like …", the public `/t` link) | none | done |
 | Status, reaction (Love, Like, Dislike), note, lists, trailer, where to watch, cast, crew, recommendations, scores | same | already matched |
-| Opens as a card over the shelf | a pushed page | not matched: iOS keeps the pushed page |
+| Opens as a card over the shelf, Space, a list and Discover | a pushed page | done (search results and Lists by Slate still open the page) |
 
 ## First run
 
@@ -107,7 +108,7 @@ route on this branch, so it only works once the web app is deployed with it.
   on the server first.
 - **Accent colours**, on purpose.
 - **Signed-in Previews** and its learning, **joining from an invite**, **On TV**,
-  **the `/l` hub**, **the title card over the shelf**: above.
+  **the `/l` hub**: above.
 - **Install the web app**, keyboard shortcuts and the admin Insights page:
   web only.
 

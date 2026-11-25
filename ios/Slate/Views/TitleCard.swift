@@ -9,14 +9,28 @@ import SwiftUI
 /// itself, and closes from its ✕ or a tap anywhere outside it.
 @MainActor
 final class TitleCardController: ObservableObject {
+    /// What the card is about: a title on your slate, or one from the
+    /// catalogue (Discover), which the card can then save.
+    enum Subject: Equatable {
+        case saved(SlateTitle)
+        case catalog(DiscoverRailItem)
+
+        var id: String {
+            switch self {
+            case .saved(let title): title.id
+            case .catalog(let item): "catalog-\(item.id)"
+            }
+        }
+    }
+
     struct Presentation: Identifiable, Equatable {
-        let title: SlateTitle
+        let subject: Subject
         /// The poster it came from, in screen coordinates (wide screens).
         var anchor: CGRect?
         /// The space the card is framed in: below the collection's controls,
         /// above the dock, in screen coordinates.
         var region: CGRect
-        var id: String { title.id }
+        var id: String { subject.id }
     }
 
     @Published private(set) var presentation: Presentation?
@@ -25,8 +39,18 @@ final class TitleCardController: ObservableObject {
     var onNavigate: (SlateRoute) -> Void = { _ in }
 
     func present(_ title: SlateTitle, anchor: CGRect?, region: CGRect) {
+        show(.saved(title), anchor: anchor, region: region)
+    }
+
+    /// A catalogue title, as Discover's posters open (the web's
+    /// `DiscoverTitleOverlayProvider`).
+    func present(catalog item: DiscoverRailItem, anchor: CGRect?, region: CGRect) {
+        show(.catalog(item), anchor: anchor, region: region)
+    }
+
+    private func show(_ subject: Subject, anchor: CGRect?, region: CGRect) {
         leaving = false
-        presentation = Presentation(title: title, anchor: anchor, region: region)
+        presentation = Presentation(subject: subject, anchor: anchor, region: region)
     }
 
     /// Plays the card out (150 ms), then removes it.
@@ -64,7 +88,7 @@ struct TitleCardLayer: View {
                         .accessibilityAddTraits(.isButton)
                         .accessibilityLabel("Close title details")
                     TitleCard(
-                        title: presentation.title,
+                        subject: presentation.subject,
                         maxHeight: frame.maxHeight,
                         leaving: cards.leaving,
                         onClose: { cards.dismiss() },
@@ -114,7 +138,7 @@ struct TitleCardLayer: View {
 /// The card itself (`TitleDetailSlab`).
 struct TitleCard: View {
     @EnvironmentObject private var model: AppModel
-    let title: SlateTitle
+    let subject: TitleCardController.Subject
     let maxHeight: CGFloat
     let leaving: Bool
     let onClose: () -> Void
@@ -122,7 +146,12 @@ struct TitleCard: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
-    @State private var detail: TitleDetailPayload?
+    @State private var detail: CardDetail?
+    /// The catalogue's facts for a title not on your slate.
+    @State private var catalog: DiscoverTitle?
+    /// The title as saved, once the card has saved it or found it saved.
+    @State private var savedHere: SlateTitle?
+    @State private var adding = false
     @State private var loading = true
     @State private var sheet: Sheet?
     @State private var confirmRemove = false
@@ -133,17 +162,31 @@ struct TitleCard: View {
         var id: String { rawValue }
     }
 
-    /// The title as the app knows it now, so a change made here shows at once.
-    private var current: SlateTitle {
-        model.titles.first { $0.id == title.id } ?? detail?.title ?? title
+    /// The title as it is on your slate now, so a change made here shows at
+    /// once; nothing while it is not on your slate.
+    private var saved: SlateTitle? {
+        switch subject {
+        case .saved(let title):
+            return model.titles.first { $0.id == title.id } ?? savedHere ?? title
+        case .catalog(let item):
+            return model.titles.first { $0.tmdbId == item.tmdbId && $0.mediaType == item.mediaType } ?? savedHere
+        }
+    }
+
+    /// What the top of the card shows, from whatever is known so far.
+    private var info: CardInfo {
+        if let saved { return CardInfo(saved) }
+        if let catalog { return CardInfo(catalog) }
+        guard case .catalog(let item) = subject else { fatalError("A saved subject always has a title") }
+        return CardInfo(item)
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                SlateMonoLabel(current.mediaType == .movie ? "Film" : "Series", color: SlatePalette.accent.opacity(0.75), size: 10)
+                SlateMonoLabel(info.mediaType == .movie ? "Film" : "Series", color: SlatePalette.accent.opacity(0.75), size: 10)
                     .padding(.trailing, 56)
-                Text(current.title)
+                Text(info.title)
                     .font(.system(size: 26, weight: .semibold))
                     .tracking(-1)
                     .foregroundStyle(SlatePalette.text)
@@ -153,7 +196,7 @@ struct TitleCard: View {
                 facts.padding(.top, 16)
                 scores
                 actions.padding(.top, 20)
-                if let overview = current.overview, !overview.isEmpty {
+                if let overview = info.overview, !overview.isEmpty {
                     Text(overview)
                         .font(.system(size: 13))
                         .lineSpacing(5)
@@ -171,7 +214,7 @@ struct TitleCard: View {
                     Group {
                         people("Cast", detail.cast)
                         people("Crew", detail.crew)
-                        if let review = current.review, !review.isEmpty { note(review) }
+                        if let review = saved?.review, !review.isEmpty { note(review) }
                         recommendations(detail.recommendations)
                     }
                     .transition(.opacity.combined(with: .offset(y: 6)))
@@ -199,30 +242,33 @@ struct TitleCard: View {
         .onAppear {
             withAnimation(reduceMotion ? nil : .interpolatingSpring(mass: 0.8, stiffness: 260, damping: 28)) { shown = true }
         }
-        .task(id: title.id) { await load() }
+        .task(id: subject.id) { await load() }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(current.title) details")
+        .accessibilityLabel("\(info.title) details")
         .accessibilityAddTraits(.isModal)
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .lists:
-                AddToListSheet(title: current)
+                if let saved { AddToListSheet(title: saved) }
             case .note:
-                NoteEditorSheet(title: current.title, initialValue: current.review ?? "") { review in
-                    do { _ = try await model.setReview(titleId: current.id, review: review); return true }
-                    catch { model.presentedError = error.localizedDescription; return false }
+                if let saved {
+                    NoteEditorSheet(title: saved.title, initialValue: saved.review ?? "") { review in
+                        do { _ = try await model.setReview(titleId: saved.id, review: review); return true }
+                        catch { model.presentedError = error.localizedDescription; return false }
+                    }
+                    .presentationDetents([.medium, .large])
                 }
-                .presentationDetents([.medium, .large])
             case .providers:
-                ProviderPickerSheet(titleName: current.title, providers: detail?.watchProviders)
+                ProviderPickerSheet(titleName: info.title, providers: detail?.watchProviders)
                     .presentationDetents([.medium, .large])
             }
         }
         .fullScreenCover(item: $trailer) { TrailerPlayerView(trailer: $0) }
-        .confirmationDialog("Remove \(current.title) from your library?", isPresented: $confirmRemove, titleVisibility: .visible) {
+        .confirmationDialog("Remove \(info.title) from your library?", isPresented: $confirmRemove, titleVisibility: .visible) {
             Button("Remove from library", role: .destructive) {
                 Task {
-                    do { try await model.removeTitle(id: current.id); onClose() }
+                    guard let saved else { return }
+                    do { try await model.removeTitle(id: saved.id); onClose() }
                     catch { model.presentedError = error.localizedDescription }
                 }
             }
@@ -235,7 +281,7 @@ struct TitleCard: View {
     /// The film's still behind the top of the card, fading into it.
     private var backdrop: some View {
         ZStack {
-            CachedAsyncImage(url: current.backdropURL ?? current.posterURL) { image in
+            CachedAsyncImage(url: info.backdropURL ?? info.posterURL) { image in
                 image.resizable().scaledToFill()
             } placeholder: {
                 Color.clear
@@ -283,19 +329,19 @@ struct TitleCard: View {
 
     private var facts: some View {
         FlowLayout(spacing: 8) {
-            if let runtime = current.runtime, runtime > 0 {
+            if let runtime = info.runtime, runtime > 0 {
                 SlateMonoLabel(runtime >= 60 ? "\(runtime / 60)h \(runtime % 60)m" : "\(runtime)m", color: SlatePalette.text.opacity(0.85), size: 10)
             }
-            if let year = current.year { SlateMonoLabel(year, size: 10) }
-            ForEach((current.genres ?? []).prefix(2), id: \.id) { SlateMonoLabel($0.name, size: 10) }
+            if let year = info.year { SlateMonoLabel(year, size: 10) }
+            ForEach(info.genres.prefix(2), id: \.id) { SlateMonoLabel($0.name, size: 10) }
         }
     }
 
     @ViewBuilder
     private var scores: some View {
-        let imdb = current.imdbRating.map { String(format: "%.1f", $0) }
-        let rt = current.rottenTomatoesScore.map { "\($0)%" }
-        let mc = current.metacriticScore.map { "\($0)" }
+        let imdb = info.imdbRating.map { String(format: "%.1f", $0) }
+        let rt = info.rottenTomatoesScore.map { "\($0)%" }
+        let mc = info.metacriticScore.map { "\($0)" }
         if imdb != nil || rt != nil || mc != nil {
             HStack(spacing: 8) {
                 if let imdb { scoreChip("IMDb", imdb, tint: Color(red: 0.96, green: 0.77, blue: 0.09)) }
@@ -322,9 +368,18 @@ struct TitleCard: View {
         .overlay { Capsule().stroke(SlatePalette.border, lineWidth: 1) }
     }
 
+    @ViewBuilder
+    private var actions: some View {
+        if let saved {
+            savedActions(saved)
+        } else {
+            catalogActions
+        }
+    }
+
     /// Up Next or the shelf it is on, a reaction, add to a list, a note,
     /// remove, share, where to watch and the trailer: the web's card actions.
-    private var actions: some View {
+    private func savedActions(_ current: SlateTitle) -> some View {
         FlowLayout(spacing: 8) {
             Menu {
                 ForEach([LibraryStatus.want, .watching, .watched]) { status in
@@ -336,15 +391,15 @@ struct TitleCard: View {
                 pill(current.status.label, trailingIcon: "chevron.down", highlighted: true)
             }
             Menu {
-                ratingButton(3, "Love")
-                ratingButton(2, "Like")
-                ratingButton(1, "Dislike")
+                ratingButton(current, 3, "Love")
+                ratingButton(current, 2, "Like")
+                ratingButton(current, 1, "Dislike")
                 if current.rating != nil {
                     Divider()
-                    ratingButton(nil, "Clear")
+                    ratingButton(current, nil, "Clear")
                 }
             } label: {
-                pill(ratingLabel, icon: ratingIcon, trailingIcon: "chevron.down")
+                pill(ratingLabel(current), icon: ratingIcon(current), trailingIcon: "chevron.down")
             }
             Button { sheet = .lists } label: { pill("Add to list", icon: "text.badge.plus") }
                 .buttonStyle(SlatePressStyle())
@@ -354,20 +409,50 @@ struct TitleCard: View {
             Button { confirmRemove = true } label: { iconPill("trash") }
                 .buttonStyle(SlatePressStyle())
                 .accessibilityLabel("Remove from library")
-            ShareLink(
-                item: titleShareURL(current.mediaType, current.tmdbId),
-                subject: Text("\(current.title) · slate"),
-                message: Text("Thought you might like \(current.title).")
-            ) { pill("Share", icon: "square.and.arrow.up") }
-            if let key = detail?.trailerKey {
-                Button { trailer = TrailerPresentation(videoID: key, title: current.title) } label: { pill("Trailer", icon: "play.fill") }
+            sharedActions
+        }
+    }
+
+    /// A catalogue title not on your slate (the web's `DiscoverTitleActions`):
+    /// add it to a shelf, or to a list, which puts it in Up Next first.
+    private var catalogActions: some View {
+        FlowLayout(spacing: 8) {
+            if loading {
+                pill("Checking library…")
+            } else {
+                Menu {
+                    ForEach([LibraryStatus.want, .watching, .watched]) { status in
+                        Button(status.label) { Task { await save(status) } }
+                    }
+                } label: {
+                    pill(adding ? "Adding…" : "Add to library", icon: "plus", trailingIcon: "chevron.down")
+                }
+                .disabled(adding)
+                Button {
+                    Task { if await save(.want) != nil { sheet = .lists } }
+                } label: { pill("Add to list", icon: "text.badge.plus") }
                     .buttonStyle(SlatePressStyle())
+                    .disabled(adding)
             }
-            if let providers = detail?.watchProviders, !providers.providers.isEmpty {
-                Button { sheet = .providers } label: { providerPill(providers) }
-                    .buttonStyle(SlatePressStyle())
-                    .accessibilityLabel("Where to watch")
-            }
+            sharedActions
+        }
+    }
+
+    @ViewBuilder
+    private var sharedActions: some View {
+        ShareLink(
+            item: titleShareURL(info.mediaType, info.tmdbId),
+            subject: Text("\(info.title) · slate"),
+            message: Text("Thought you might like \(info.title).")
+        ) { pill("Share", icon: "square.and.arrow.up") }
+        if let key = detail?.trailerKey {
+            Button { trailer = TrailerPresentation(videoID: key, title: info.title) } label: { pill("Trailer", icon: "play.fill") }
+                .buttonStyle(SlatePressStyle())
+        }
+        if let providers = detail?.watchProviders, !providers.providers.isEmpty {
+            Button { sheet = .providers } label: { providerPill(providers) }
+                .buttonStyle(SlatePressStyle())
+                .accessibilityLabel("Where to watch")
         }
     }
 
@@ -410,8 +495,8 @@ struct TitleCard: View {
         .overlay { Capsule().stroke(SlatePalette.border, lineWidth: 1) }
     }
 
-    private var ratingLabel: String {
-        switch current.rating {
+    private func ratingLabel(_ title: SlateTitle) -> String {
+        switch title.rating {
         case 3: "Love"
         case 2: "Like"
         case 1: "Dislike"
@@ -419,8 +504,8 @@ struct TitleCard: View {
         }
     }
 
-    private var ratingIcon: String {
-        switch current.rating {
+    private func ratingIcon(_ title: SlateTitle) -> String {
+        switch title.rating {
         case 3: "heart.fill"
         case 2: "hand.thumbsup.fill"
         case 1: "hand.thumbsdown.fill"
@@ -428,8 +513,8 @@ struct TitleCard: View {
         }
     }
 
-    private func ratingButton(_ value: Int?, _ label: String) -> some View {
-        Button(label) { Task { _ = try? await model.setRating(titleId: current.id, rating: value) } }
+    private func ratingButton(_ title: SlateTitle, _ value: Int?, _ label: String) -> some View {
+        Button(label) { Task { _ = try? await model.setRating(titleId: title.id, rating: value) } }
     }
 
     private func people(_ label: String, _ people: [TitlePerson]) -> some View {
@@ -475,23 +560,18 @@ struct TitleCard: View {
         .padding(.top, 28)
     }
 
-    private func recommendations(_ items: [TitleRecommendation]) -> some View {
+    private func recommendations(_ items: [CatalogTitle]) -> some View {
         Group {
             if !items.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("If you liked \(current.title)…")
+                    Text("If you liked \(info.title)…")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(SlatePalette.text)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(alignment: .top, spacing: 10) {
                             ForEach(items.prefix(12)) { item in
                                 Button {
-                                    onNavigate(.catalog(CatalogTitle(
-                                        tmdbId: item.tmdbId, mediaType: item.mediaType, title: item.title,
-                                        originalTitle: item.originalTitle, overview: item.overview, posterPath: item.posterPath,
-                                        backdropPath: item.backdropPath, releaseDate: item.releaseDate,
-                                        tmdbRating: item.tmdbRating, saved: nil
-                                    )))
+                                    onNavigate(.catalog(item))
                                 } label: {
                                     LabeledPoster(url: item.posterURL, title: item.title, leading: nil, trailing: item.year)
                                         .frame(width: 84)
@@ -511,9 +591,126 @@ struct TitleCard: View {
         if SlatePreview.isOn { loading = false; return }
         #endif
         do {
-            let loaded = try await model.titleDetail(id: title.id)
+            let loaded: CardDetail
+            switch subject {
+            case .saved(let title):
+                loaded = CardDetail(try await model.titleDetail(id: title.id))
+            case .catalog(let item):
+                if let saved {
+                    loaded = CardDetail(try await model.titleDetail(id: saved.id))
+                } else {
+                    let payload = try await model.discover(mediaType: item.mediaType, tmdbId: item.tmdbId)
+                    catalog = payload.title
+                    savedHere = payload.savedTitle
+                    loaded = CardDetail(payload)
+                }
+            }
             withAnimation(.timingCurve(0.32, 0.72, 0, 1, duration: 0.28)) { detail = loaded }
         } catch {}
         loading = false
+    }
+
+    @discardableResult
+    private func save(_ status: LibraryStatus) async -> SlateTitle? {
+        if let saved { return saved }
+        guard case .catalog(let item) = subject else { return nil }
+        adding = true
+        defer { adding = false }
+        do {
+            let title = try await model.addCatalogTitle(tmdbId: item.tmdbId, mediaType: item.mediaType, status: status)
+            savedHere = title
+            return title
+        } catch {
+            model.presentedError = error.localizedDescription
+            return nil
+        }
+    }
+}
+
+/// The top of the card, from a saved title, the catalogue's facts, or only
+/// what the poster knew.
+private struct CardInfo {
+    let mediaType: MediaType
+    let tmdbId: Int
+    let title: String
+    var overview: String?
+    var runtime: Int?
+    var year: String?
+    var genres: [Genre] = []
+    var imdbRating: Double?
+    var rottenTomatoesScore: Int?
+    var metacriticScore: Int?
+    var backdropURL: URL?
+    var posterURL: URL?
+
+    init(_ title: SlateTitle) {
+        mediaType = title.mediaType
+        tmdbId = title.tmdbId
+        self.title = title.title
+        overview = title.overview
+        runtime = title.runtime
+        year = title.year
+        genres = title.genres ?? []
+        imdbRating = title.imdbRating
+        rottenTomatoesScore = title.rottenTomatoesScore
+        metacriticScore = title.metacriticScore
+        backdropURL = title.backdropURL
+        posterURL = title.posterURL
+    }
+
+    init(_ title: DiscoverTitle) {
+        mediaType = title.mediaType
+        tmdbId = title.tmdbId
+        self.title = title.title
+        overview = title.overview
+        runtime = title.runtime
+        year = title.releaseDate.map { String($0.prefix(4)) }
+        genres = title.genres
+        imdbRating = title.imdbRating
+        rottenTomatoesScore = title.rottenTomatoesScore
+        metacriticScore = title.metacriticScore
+        backdropURL = title.backdropURL
+        posterURL = title.posterURL
+    }
+
+    init(_ item: DiscoverRailItem) {
+        mediaType = item.mediaType
+        tmdbId = item.tmdbId
+        title = item.title
+        year = item.releaseDate.map { String($0.prefix(4)) }
+        posterURL = item.posterURL
+    }
+}
+
+/// The lower part of the card, from either the library's or the catalogue's
+/// detail.
+private struct CardDetail {
+    let trailerKey: String?
+    let cast: [TitlePerson]
+    let crew: [TitlePerson]
+    let recommendations: [CatalogTitle]
+    let watchProviders: TitleWatchProviders?
+
+    init(_ payload: TitleDetailPayload) {
+        trailerKey = payload.trailerKey
+        cast = payload.cast
+        crew = payload.crew
+        recommendations = payload.recommendations.map { item in
+            CatalogTitle(
+                tmdbId: item.tmdbId, mediaType: item.mediaType, title: item.title,
+                originalTitle: item.originalTitle, overview: item.overview, posterPath: item.posterPath,
+                backdropPath: item.backdropPath, releaseDate: item.releaseDate,
+                tmdbRating: item.tmdbRating, saved: nil
+            )
+        }
+        watchProviders = payload.watchProviders
+    }
+
+    init(_ payload: DiscoverDetailPayload) {
+        trailerKey = payload.trailerKey
+        cast = payload.cast
+        crew = payload.crew
+        recommendations = payload.recommendations
+        watchProviders = payload.watchProviders
     }
 }

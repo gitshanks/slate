@@ -17,9 +17,14 @@ struct PreviewsScreen: View {
     @State private var seed = UUID().uuidString.replacingOccurrences(of: "-", with: "")
 
     var body: some View {
+        // The feed runs edge to edge, so every slide is exactly one screen and
+        // one swipe is exactly one slide, as on TikTok and the web's feed
+        // (`snap-y snap-mandatory`, `snap-always`). The safe area is read here
+        // and kept inside each slide instead, so it never shifts a page.
         GeometryReader { proxy in
+            let insets = proxy.safeAreaInsets
             ZStack {
-                SlatePalette.background.ignoresSafeArea()
+                SlatePalette.background
                 if items.isEmpty {
                     if failed {
                         SlateEmptyMessage(title: "Previews didn't load", message: "Check your connection, then try again.")
@@ -40,11 +45,12 @@ struct PreviewsScreen: View {
                                     active: current == item.id,
                                     playing: playing,
                                     muted: muted,
+                                    insets: insets,
                                     onTogglePlay: { playing.toggle() },
                                     onToggleSound: { muted.toggle() },
                                     onDetails: { detail = item }
                                 )
-                                .frame(width: proxy.size.width, height: proxy.size.height)
+                                .containerRelativeFrame([.horizontal, .vertical])
                                 .id(item.id)
                                 .onAppear { if item.id == items.last?.id { Task { await load() } } }
                             }
@@ -54,9 +60,10 @@ struct PreviewsScreen: View {
                     .scrollTargetBehavior(.paging)
                     .scrollPosition(id: $current)
                     .scrollIndicators(.hidden)
-                    .ignoresSafeArea(edges: .top)
+                    .accessibilityIdentifier("previews.feed")
                 }
             }
+            .ignoresSafeArea()
         }
         .task { if items.isEmpty { await load() } }
         .sheet(item: $detail) { item in
@@ -92,6 +99,8 @@ private struct PreviewSlide: View {
     let active: Bool
     let playing: Bool
     let muted: Bool
+    /// The screen's safe area, which the slide keeps clear itself.
+    let insets: EdgeInsets
     let onTogglePlay: () -> Void
     let onToggleSound: () -> Void
     let onDetails: () -> Void
@@ -103,8 +112,10 @@ private struct PreviewSlide: View {
     }
 
     var body: some View {
+        // The web's slide: the trailer centred in all the room above the
+        // caption. The caption keeps one height whatever the title, so the
+        // trailer sits in the same place on every slide.
         VStack(spacing: 0) {
-            Spacer(minLength: 60)
             ZStack {
                 CachedAsyncImage(url: item.backdropURL) { image in
                     image.resizable().scaledToFill()
@@ -121,18 +132,18 @@ private struct PreviewSlide: View {
             .overlay { RoundedRectangle(cornerRadius: 22).stroke(SlatePalette.text.opacity(0.08), lineWidth: 1) }
             .padding(.horizontal, 8)
             .animation(.easeOut(duration: 0.3), value: active)
-
-            Spacer(minLength: 24)
+            .accessibilityIdentifier("previews.trailer")
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             VStack(alignment: .leading, spacing: 0) {
-                if let label = item.sourceLabel {
-                    SlateMonoLabel(label, color: SlatePalette.accent, size: 10)
-                }
+                SlateMonoLabel(item.sourceLabel ?? " ", color: SlatePalette.accent, size: 10)
+                    .accessibilityHidden(item.sourceLabel == nil)
                 Text(item.title)
                     .font(.system(size: 30, weight: .semibold))
                     .tracking(-1)
                     .foregroundStyle(SlatePalette.text)
-                    .lineLimit(2)
+                    .lineLimit(2, reservesSpace: true)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
                     .padding(.top, 8)
                 HStack(spacing: 8) {
                     if let year = item.year { SlateMonoLabel(year, size: 10); SlateMonoLabel("·", size: 10) }
@@ -143,6 +154,7 @@ private struct PreviewSlide: View {
                         SlateMonoLabel(String(format: "%.1f", score), size: 10)
                     }
                 }
+                .lineLimit(1)
                 .padding(.top, 6)
 
                 HStack(spacing: 8) {
@@ -157,9 +169,13 @@ private struct PreviewSlide: View {
                 }
                 .padding(.top, 16)
             }
+            .padding(.top, 24)
             .padding(.horizontal, 16)
-            .padding(.bottom, SlateMetrics.dockHeight + 18)
         }
+        .padding(.top, max(8, insets.top))
+        .padding(.leading, insets.leading)
+        .padding(.trailing, insets.trailing)
+        .padding(.bottom, insets.bottom + SlateMetrics.dockHeight + 18)
         .background {
             // The web's ambient glow: the backdrop, blurred far behind the slide.
             CachedAsyncImage(url: item.backdropURL) { image in

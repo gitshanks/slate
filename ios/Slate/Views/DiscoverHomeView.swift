@@ -4,6 +4,9 @@ import SwiftUI
 /// web's three rails, each poster named, with its type and year.
 struct DiscoverHomeScreen: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var cards: TitleCardController
+    /// Where a card opens: the screen's own space, below the top bar.
+    @State private var region: CGRect = .zero
 
     /// The rails the web shows, in its order. The service rails of the native
     /// endpoint belong to the TV app.
@@ -41,7 +44,7 @@ struct DiscoverHomeScreen: View {
                         } else {
                             LazyVStack(alignment: .leading, spacing: 32) {
                                 ForEach(visible) { rail in
-                                    DiscoverRailRow(rail: rail, width: proxy.size.width)
+                                    DiscoverRailRow(rail: rail, width: proxy.size.width, region: region)
                                 }
                             }
                             .padding(.top, 32)
@@ -56,6 +59,8 @@ struct DiscoverHomeScreen: View {
                 .padding(.bottom, 24)
             }
             .refreshable { await model.loadDiscover(force: true) }
+            .scrollDisabled(cards.presentation != nil)
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { region = $0 }
         }
         .background(SlatePalette.background)
         .toolbar(.hidden, for: .navigationBar)
@@ -70,8 +75,11 @@ private func railPosterWidth(_ width: CGFloat) -> CGFloat {
 
 private struct DiscoverRailRow: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var cards: TitleCardController
     let rail: DiscoverRail
     let width: CGFloat
+    let region: CGRect
+    @State private var opening: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -83,9 +91,8 @@ private struct DiscoverRailRow: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 8) {
                     ForEach(rail.items) { item in
-                        NavigationLink {
-                            DiscoverTitleView(mediaType: item.mediaType, tmdbId: item.tmdbId)
-                        } label: {
+                        // A poster opens as a card over Discover, as on the web.
+                        Button { opening = item.id } label: {
                             LabeledPoster(
                                 url: item.posterURL,
                                 title: item.title,
@@ -95,7 +102,12 @@ private struct DiscoverRailRow: View {
                             )
                             .frame(width: railPosterWidth(width))
                         }
+                        .modifier(FrameReporter(active: opening == item.id) { frame in
+                            cards.present(catalog: item, anchor: frame, region: region)
+                            opening = nil
+                        })
                         .buttonStyle(SlatePressStyle())
+                        .accessibilityLabel("Open \(item.title) details")
                     }
                 }
             }

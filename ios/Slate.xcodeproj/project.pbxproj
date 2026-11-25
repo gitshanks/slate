@@ -44,9 +44,17 @@
 		E54CE7A371B6B76DCE17EB6C /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D8CB0102B13F385A9FD72B1 /* OnboardingView.swift */; };
 		E7501926F7554FFC3AF76FEB /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83A438C05FC7638677E73EDA /* KeychainStore.swift */; };
 		F5915F8BF10D63B6E81D2169 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F8ACB5DAA18890C20EAFAD3 /* Models.swift */; };
+		FDEEDCCE6D84BD8C98AB68ED /* GestureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8EC58AE6CF376D492CAA51C /* GestureTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		1F2421E7610C39C414D44D89 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 2299712F8E09640CC80338DD /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 2722D81FC59EDC8E0ABD5EFD;
+			remoteInfo = Slate;
+		};
 		83973D8CDA900FD7C43B8A04 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 2299712F8E09640CC80338DD /* Project object */;
@@ -84,6 +92,7 @@
 		5E3E18EE42E8545800901F7D /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainTabView.swift; sourceTree = "<group>"; };
 		684C3A6D70FBBD57AA4A098E /* SlateApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlateApp.swift; sourceTree = "<group>"; };
 		6FAC002394E9184FF7243713 /* DebugPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugPreview.swift; sourceTree = "<group>"; };
+		7248BC375F7A913ED6FDFDE9 /* SlateUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SlateUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		8077CA3C6559A18CF000F4F2 /* LibraryNudges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryNudges.swift; sourceTree = "<group>"; };
 		83A438C05FC7638677E73EDA /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainStore.swift; sourceTree = "<group>"; };
 		843D8B72D03BBED050FE6261 /* LiquidSelector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidSelector.swift; sourceTree = "<group>"; };
@@ -99,6 +108,7 @@
 		BC9C83DE52E94E86754996FE /* ImportHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportHistoryView.swift; sourceTree = "<group>"; };
 		C0E5DD68D24D3565128F1EDD /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
 		C381A4066D62242E5D4EE83D /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
+		C8EC58AE6CF376D492CAA51C /* GestureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GestureTests.swift; sourceTree = "<group>"; };
 		C98B91A63E0400C858E9AEBF /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		CC76003A943697829D93B061 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		CCD5D85D2B12BF59A465BCB6 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -164,11 +174,20 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		6663D97921FBC8854705753C /* SlateUITests */ = {
+			isa = PBXGroup;
+			children = (
+				C8EC58AE6CF376D492CAA51C /* GestureTests.swift */,
+			);
+			path = SlateUITests;
+			sourceTree = "<group>";
+		};
 		747F0BDD5353DF5465D6C5A6 /* Products */ = {
 			isa = PBXGroup;
 			children = (
 				D894A56720A4907256863B27 /* Slate.app */,
 				8F1A9C2BF0DD82AD18D275C7 /* SlateShare.appex */,
+				7248BC375F7A913ED6FDFDE9 /* SlateUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -200,6 +219,7 @@
 			children = (
 				A66055C139AE924A83E34F08 /* Slate */,
 				E5B558099EF939EB98083F3B /* SlateShare */,
+				6663D97921FBC8854705753C /* SlateUITests */,
 				747F0BDD5353DF5465D6C5A6 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -277,6 +297,24 @@
 			productReference = D894A56720A4907256863B27 /* Slate.app */;
 			productType = "com.apple.product-type.application";
 		};
+		808916C7B131425565E535C4 /* SlateUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5F71AEACF783E2146B40A362 /* Build configuration list for PBXNativeTarget "SlateUITests" */;
+			buildPhases = (
+				1406A1F61F6FB95D566FC39A /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				CC09316C386892DAC0E6D53E /* PBXTargetDependency */,
+			);
+			name = SlateUITests;
+			packageProductDependencies = (
+			);
+			productName = SlateUITests;
+			productReference = 7248BC375F7A913ED6FDFDE9 /* SlateUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -285,6 +323,11 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					808916C7B131425565E535C4 = {
+						TestTargetID = 2722D81FC59EDC8E0ABD5EFD;
+					};
+				};
 			};
 			buildConfigurationList = D586233965DDED0ADC6012A6 /* Build configuration list for PBXProject "Slate" */;
 			compatibilityVersion = "Xcode 14.0";
@@ -306,6 +349,7 @@
 			targets = (
 				2722D81FC59EDC8E0ABD5EFD /* Slate */,
 				0310F0C2914F81687597C58B /* SlateShare */,
+				808916C7B131425565E535C4 /* SlateUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -322,6 +366,14 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		1406A1F61F6FB95D566FC39A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FDEEDCCE6D84BD8C98AB68ED /* GestureTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		822C326F72038BA371FD7F74 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -376,9 +428,32 @@
 			target = 0310F0C2914F81687597C58B /* SlateShare */;
 			targetProxy = 83973D8CDA900FD7C43B8A04 /* PBXContainerItemProxy */;
 		};
+		CC09316C386892DAC0E6D53E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 2722D81FC59EDC8E0ABD5EFD /* Slate */;
+			targetProxy = 1F2421E7610C39C414D44D89 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		0F398259CF285D484F4FDFB7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = space.s1ate.app.uitests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Slate;
+			};
+			name = Debug;
+		};
 		1A53CC0287D2AE0CA593E582 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -474,6 +549,24 @@
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		68782A25CF7C8299AF82CC4C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = space.s1ate.app.uitests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Slate;
 			};
 			name = Release;
 		};
@@ -590,6 +683,15 @@
 			buildConfigurations = (
 				BCD40525B50B88F5E1FFC4E3 /* Debug */,
 				1A53CC0287D2AE0CA593E582 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		5F71AEACF783E2146B40A362 /* Build configuration list for PBXNativeTarget "SlateUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0F398259CF285D484F4FDFB7 /* Debug */,
+				68782A25CF7C8299AF82CC4C /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
