@@ -310,7 +310,8 @@ struct ProfileSettingsView: View {
     }
 }
 
-private extension UIImage {
+extension UIImage {
+    /// A profile photo sized and compressed for upload (at most 640 KB).
     func slateAvatarJPEG() -> Data? {
         let maxSide: CGFloat = 900
         let scale = min(1, maxSide / max(size.width, size.height))

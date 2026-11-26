@@ -1,7 +1,7 @@
 import XCTest
 
 /// The profile on preview data: it settles, collapses its header on scroll,
-/// edits the Top 4, opens settings, and greets a new account.
+/// edits the Top 4, opens Edit profile and settings, and greets a new account.
 final class ProfileTests: XCTestCase {
     private func launch(_ arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
@@ -27,7 +27,7 @@ final class ProfileTests: XCTestCase {
     func testProfileSettlesAndCollapses() throws {
         let app = launch()
         XCTAssertTrue(app.buttons["profile.top.edit"].waitForExistence(timeout: 15))
-        XCTAssertTrue(labelled(app, "Number 1: Preview title 3").exists)
+        XCTAssertEqual(app.buttons["profile.top.0"].label, "Preview title 3")
         sleep(2)
         screenshot(app, "profile-top")
         app.swipeUp(velocity: .slow)
@@ -51,8 +51,27 @@ final class ProfileTests: XCTestCase {
         sleep(1)
         screenshot(app, "profile-picker")
         app.buttons["picker.save"].tap()
-        XCTAssertTrue(labelled(app, "Number 1: Preview title 9").waitForExistence(timeout: 5))
-        XCTAssertTrue(labelled(app, "Number 3: Preview title 3").exists)
+        XCTAssertTrue(labelled(app, "Preview title 9").waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["profile.top.0"].label, "Preview title 9")
+        XCTAssertEqual(app.buttons["profile.top.2"].label, "Preview title 3")
+    }
+
+    func testEditProfileOpensItsSheet() throws {
+        let app = launch()
+        XCTAssertTrue(app.buttons["profile.edit"].waitForExistence(timeout: 15))
+        app.buttons["profile.edit"].tap()
+        let handle = app.textFields["edit.handle"]
+        XCTAssertTrue(handle.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["edit.name"].exists)
+        XCTAssertTrue(app.buttons["edit.top"].exists)
+        XCTAssertFalse(app.buttons["edit.save"].isEnabled)
+        sleep(1)
+        screenshot(app, "profile-edit")
+        handle.tap()
+        handle.typeText("x")
+        XCTAssertTrue(app.buttons["edit.save"].isEnabled)
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.buttons["profile.edit"].waitForExistence(timeout: 5))
     }
 
     func testGearOpensSettings() throws {

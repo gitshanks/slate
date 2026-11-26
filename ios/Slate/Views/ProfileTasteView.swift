@@ -1,4 +1,4 @@
-import CoreText
+import PhotosUI
 import SwiftUI
 import UIKit
 
@@ -21,6 +21,7 @@ struct ProfileView: View {
     @State private var region: CGRect = .zero
     @State private var opening: String?
     @State private var picking = false
+    @State private var editing = false
     @State private var arrived = false
 
     private let heroHeight: CGFloat = 288
@@ -61,6 +62,21 @@ struct ProfileView: View {
         .sheet(isPresented: $picking) {
             TopPicker(initial: taste?.top.map(\.id) ?? [])
                 .presentationDetents([.large])
+        }
+        .sheet(isPresented: $editing) {
+            ProfileEditSheet(top: taste?.top ?? [], onEditTop: {
+                editing = false
+                // Let the edit sheet leave before the picker comes up.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(450))
+                    picking = true
+                }
+            }, onMoreSettings: {
+                editing = false
+                onSettings()
+            })
+            .presentationDetents([.large])
+            .presentationDragIndicator(.visible)
         }
     }
 
@@ -209,7 +225,7 @@ struct ProfileView: View {
                 .padding(.top, 2)
             }
             HStack(spacing: 8) {
-                Button(action: onSettings) {
+                Button { editing = true } label: {
                     Label("Edit profile", systemImage: "pencil")
                         .labelStyle(TightLabel())
                         .font(.system(size: 14, weight: .medium))
@@ -220,6 +236,7 @@ struct ProfileView: View {
                         .overlay { RoundedRectangle(cornerRadius: 14).stroke(SlatePalette.border, lineWidth: 1) }
                 }
                 .buttonStyle(SlatePressStyle())
+                .accessibilityIdentifier("profile.edit")
                 if isPublic, let url = publicURL {
                     ShareLink(item: url, subject: Text(shareSubject)) {
                         primaryLabel("Share profile", systemImage: "square.and.arrow.up")
@@ -326,15 +343,9 @@ struct ProfileView: View {
                 ForEach(0..<4, id: \.self) { index in
                     if index < taste.top.count {
                         let poster = taste.top[index]
-                        posterButton(poster, key: "top", corner: 10, label: "Number \(index + 1): \(poster.title)")
+                        posterButton(poster, key: "top", corner: 10)
+                            .accessibilityIdentifier("profile.top.\(index)")
                             .shadow(color: .black.opacity(0.35), radius: 12, y: 8)
-                            .overlay(alignment: .bottomLeading) {
-                                RankNumeral(rank: index + 1)
-                                    .padding(.leading, 5)
-                                    .offset(y: RankNumeral.size * 0.42)
-                                    .allowsHitTesting(false)
-                                    .accessibilityHidden(true)
-                            }
                             .dealt(arrived, index: index, reduceMotion: reduceMotion)
                     } else {
                         Button { picking = true } label: {
@@ -361,8 +372,6 @@ struct ProfileView: View {
                     }
                 }
             }
-            // Room for the rank numerals that hang below the posters.
-            .padding(.bottom, taste.top.isEmpty ? 0 : RankNumeral.size * 0.42)
         }
     }
 
@@ -431,42 +440,64 @@ struct ProfileView: View {
         .accessibilityAddTraits(.isButton)
     }
 
+    /// A rail of backdrops, each with a thin progress line and the next
+    /// episode, that runs off the edge of the screen.
     private func watchingNow(_ items: [ProfileTaste.Poster]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHead(title: "Watching now") { EmptyView() }
-            ForEach(items) { item in
-                Button { opening = "now-\(item.id)" } label: {
-                    HStack(spacing: 14) {
-                        PosterImage(url: item.posterURL, title: item.title, corner: 8)
-                            .frame(width: 48)
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(item.title)
-                                .font(.system(size: 15, weight: .semibold))
-                                .foregroundStyle(SlatePalette.text)
-                                .lineLimit(1)
-                            if let label = item.progressLabel {
-                                Text(label)
-                                    .font(.system(size: 13))
-                                    .foregroundStyle(SlatePalette.mutedText)
-                            }
-                            if let progress = item.progress {
-                                Capsule().fill(SlatePalette.text.opacity(0.08))
-                                    .frame(height: 4)
-                                    .overlay(alignment: .leading) {
-                                        Capsule().fill(SlatePalette.accent)
-                                            .scaleEffect(x: arrived ? progress : 0, anchor: .leading)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 12) {
+                    ForEach(items) { item in
+                        Button { opening = "now-\(item.id)" } label: {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Color.clear
+                                    .aspectRatio(16 / 9, contentMode: .fit)
+                                    .overlay {
+                                        CachedAsyncImage(url: item.backdropURL ?? item.posterURL) { image in
+                                            image.resizable().scaledToFill()
+                                        } placeholder: {
+                                            SlatePalette.placeholder
+                                        }
                                     }
+                                    .overlay(alignment: .bottom) {
+                                        if let progress = item.progress {
+                                            Rectangle().fill(.black.opacity(0.4))
+                                                .frame(height: 3)
+                                                .overlay(alignment: .leading) {
+                                                    Rectangle().fill(SlatePalette.accent)
+                                                        .scaleEffect(x: arrived ? progress : 0, anchor: .leading)
+                                                }
+                                        }
+                                    }
+                                    .clipShape(.rect(cornerRadius: 14))
+                                    .overlay { RoundedRectangle(cornerRadius: 14).stroke(SlatePalette.text.opacity(0.08), lineWidth: 1) }
+                                    .shadow(color: .black.opacity(0.3), radius: 12, y: 8)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.title)
+                                        .font(.system(size: 15, weight: .semibold))
+                                        .foregroundStyle(SlatePalette.text)
+                                        .lineLimit(1)
+                                    if let label = item.progressLabel {
+                                        Text(label)
+                                            .font(.system(size: 13))
+                                            .foregroundStyle(SlatePalette.mutedText)
+                                            .lineLimit(1)
+                                    }
+                                }
+                                .padding(.horizontal, 2)
                             }
+                            .containerRelativeFrame(.horizontal) { width, _ in min(272, width * 0.72) }
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .buttonStyle(SlatePressStyle())
+                        .accessibilityLabel([item.title, item.progressLabel].compactMap { $0 }.joined(separator: ", "))
+                        .modifier(FrameReporter(active: opening == "now-\(item.id)") { frame in open(item, from: frame) })
                     }
-                    .padding(12)
-                    .background(SlatePalette.surface, in: .rect(cornerRadius: 18))
-                    .overlay { RoundedRectangle(cornerRadius: 18).stroke(SlatePalette.border, lineWidth: 1) }
                 }
-                .buttonStyle(SlatePressStyle())
-                .modifier(FrameReporter(active: opening == "now-\(item.id)") { frame in open(item, from: frame) })
+                .scrollTargetLayout()
             }
+            .scrollTargetBehavior(.viewAligned)
+            .contentMargins(.horizontal, 16, for: .scrollContent)
+            .padding(.horizontal, -16)
         }
     }
 
@@ -534,7 +565,7 @@ struct ProfileView: View {
     }
 
     private func spaceLink(_ taste: ProfileTaste) -> some View {
-        Button(action: onOpenSpace) {
+        Button { onOpenShelf(.all) } label: {
             HStack(spacing: 14) {
                 HStack(spacing: 3) {
                     ForEach(Array((taste.recent + taste.top).prefix(3))) { poster in
@@ -547,7 +578,7 @@ struct ProfileView: View {
                     Text("Browse the whole slate")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(SlatePalette.text)
-                    Text("\(plural(taste.total, "title")) in Space")
+                    Text("All \(plural(taste.total, "title")) in your Library")
                         .font(.system(size: 13))
                         .foregroundStyle(SlatePalette.mutedText)
                 }
@@ -608,61 +639,6 @@ private func plural(_ n: Int, _ one: String) -> String {
 }
 
 // MARK: - Pieces
-
-/// A Top 4 rank, as on the web (`.taste-rank`): a big outlined numeral over
-/// the poster's lower-left corner, half on it and half below. Number one is
-/// drawn in the accent. SwiftUI text has no outline, so the glyphs are drawn
-/// as a path and stroked.
-private struct RankNumeral: View {
-    static let size: CGFloat = 48
-    let rank: Int
-
-    var body: some View {
-        let outline = GlyphOutline(text: "\(rank)", size: Self.size)
-        outline
-            .stroke(rank == 1 ? SlatePalette.accent : SlatePalette.text.opacity(0.9), lineWidth: 1.5)
-            .frame(width: outline.width, height: outline.height)
-            .shadow(color: .black.opacity(0.55), radius: 4, y: 2)
-    }
-}
-
-private struct GlyphOutline: Shape {
-    let text: String
-    let size: CGFloat
-    private let glyphs: Path
-    private let bounds: CGRect
-
-    init(text: String, size: CGFloat) {
-        self.text = text
-        self.size = size
-        let font = UIFont.systemFont(ofSize: size, weight: .heavy) as CTFont
-        let line = CTLineCreateWithAttributedString(
-            NSAttributedString(string: text, attributes: [.font: font, .kern: -size * 0.06])
-        )
-        let path = CGMutablePath()
-        for run in (CTLineGetGlyphRuns(line) as? [CTRun]) ?? [] {
-            let count = CTRunGetGlyphCount(run)
-            var glyphs = [CGGlyph](repeating: 0, count: count)
-            var positions = [CGPoint](repeating: .zero, count: count)
-            CTRunGetGlyphs(run, CFRange(location: 0, length: count), &glyphs)
-            CTRunGetPositions(run, CFRange(location: 0, length: count), &positions)
-            for (glyph, position) in zip(glyphs, positions) {
-                guard let shape = CTFontCreatePathForGlyph(font, glyph, nil) else { continue }
-                // Glyphs are drawn y-up; flip them onto the baseline.
-                let transform = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: position.x, ty: 0)
-                path.addPath(shape, transform: transform)
-            }
-        }
-        let box = path.boundingBoxOfPath
-        self.glyphs = Path(path).applying(CGAffineTransform(translationX: -box.minX + 1, y: -box.minY + 1))
-        self.bounds = CGRect(x: 0, y: 0, width: box.width + 2, height: box.height + 2)
-    }
-
-    var width: CGFloat { bounds.width }
-    var height: CGFloat { bounds.height }
-
-    func path(in rect: CGRect) -> Path { glyphs }
-}
 
 private struct SectionHead<Aside: View>: View {
     let title: String
@@ -1146,6 +1122,309 @@ private struct TopPicker: View {
                 SlateToasts.shared.show("Your Top 4 didn't save. Try again.", error: true)
             }
             saving = false
+        }
+    }
+}
+
+/// Edit profile (`components/profile-edit-sheet.tsx`): everything the profile
+/// shows about you in one sheet that looks like the profile. Name, handle,
+/// privacy and the backdrop save together with Save; the photo saves as soon
+/// as it is picked; the backdrop is one of your Top 4, moved to first; the
+/// Top 4 opens its picker. Appearance and account stay in settings.
+private struct ProfileEditSheet: View {
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    let top: [ProfileTaste.Poster]
+    let onEditTop: () -> Void
+    let onMoreSettings: () -> Void
+
+    @State private var name = ""
+    @State private var handle = ""
+    @State private var isPublic = false
+    @State private var backdropId: String?
+    @State private var photo: PhotosPickerItem?
+    @State private var uploading = false
+    @State private var saving = false
+
+    private var cleanName: String {
+        name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+    private var nameValid: Bool { (2...60).contains(cleanName.count) }
+    private var handleValid: Bool {
+        handle.range(of: "^[a-z0-9][a-z0-9-]{2,29}$", options: .regularExpression) != nil
+    }
+    private var backdropChanged: Bool { backdropId != nil && backdropId != top.first?.id }
+    private var changed: Bool {
+        guard let profile = model.profile else { return false }
+        return cleanName != profile.displayName || handle != profile.username
+            || isPublic != profile.isPublic || backdropChanged
+    }
+    private var backdrops: [ProfileTaste.Poster] { top.filter { $0.backdropURL != nil } }
+    private var hero: ProfileTaste.Poster? { top.first { $0.id == backdropId } ?? top.first }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    preview
+                    VStack(alignment: .leading, spacing: 20) {
+                        field("Name") {
+                            TextField("", text: $name)
+                                .textContentType(.name)
+                                .accessibilityIdentifier("edit.name")
+                        } note: {
+                            nameValid ? nil : Text("Use 2 to 60 characters.").foregroundStyle(SlatePalette.danger)
+                        }
+                        field("Handle") {
+                            HStack(spacing: 2) {
+                                Text("@").foregroundStyle(SlatePalette.mutedText)
+                                TextField("", text: $handle)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                    .onChange(of: handle) { _, value in
+                                        let clean = value.lowercased().filter { $0.isLetter && $0.isASCII || $0.isNumber || $0 == "-" }
+                                        if clean != value { handle = clean }
+                                    }
+                                    .accessibilityIdentifier("edit.handle")
+                            }
+                            .font(.system(size: 16, design: .monospaced))
+                        } note: {
+                            handleValid
+                                ? Text("s1ate.space/u/\(handle)").foregroundStyle(SlatePalette.mutedText)
+                                : Text("Use 3 to 30 lowercase letters, numbers or hyphens.").foregroundStyle(SlatePalette.danger)
+                        }
+                        if backdrops.count > 1 { backdropPicker }
+                        topRow
+                        publicRow
+                        Button("More settings: appearance, account", action: onMoreSettings)
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(SlatePalette.accent)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 16)
+                    .padding(.bottom, 32)
+                }
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(SlatePalette.background)
+            .navigationTitle("Edit profile")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }.disabled(saving)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(saving ? "Saving" : "Save") { Task { await save() } }
+                        .fontWeight(.semibold)
+                        .disabled(!changed || !nameValid || !handleValid || saving)
+                        .accessibilityIdentifier("edit.save")
+                }
+            }
+        }
+        .interactiveDismissDisabled(saving)
+        .onAppear {
+            name = model.profile?.displayName ?? ""
+            handle = model.profile?.username ?? ""
+            isPublic = model.profile?.isPublic ?? false
+            backdropId = top.first?.id
+        }
+        .onChange(of: photo) { _, item in
+            guard let item else { return }
+            Task { await upload(item) }
+        }
+    }
+
+    /// The header as it will look: the chosen backdrop with your photo on it.
+    private var preview: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Color.clear
+                .frame(height: 120)
+                .frame(maxWidth: .infinity)
+                .overlay {
+                    if let url = hero?.backdropURL {
+                        CachedAsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { SlatePalette.surface }
+                    } else {
+                        SlatePalette.surface
+                    }
+                }
+                .clipped()
+                .overlay {
+                    LinearGradient(colors: [.clear, SlatePalette.background.opacity(0.2), SlatePalette.background],
+                                   startPoint: .top, endPoint: .bottom)
+                }
+            PhotosPicker(selection: $photo, matching: .images) {
+                ProfileAvatar(size: 88)
+                    .overlay { Circle().stroke(SlatePalette.background, lineWidth: 4) }
+                    .overlay {
+                        if uploading {
+                            Circle().fill(.black.opacity(0.45))
+                            ProgressView().tint(.white)
+                        }
+                    }
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: "camera.fill")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(SlatePalette.background)
+                            .frame(width: 32, height: 32)
+                            .background(SlatePalette.text, in: .circle)
+                            .overlay { Circle().stroke(SlatePalette.background, lineWidth: 4) }
+                            .offset(x: 4, y: 4)
+                    }
+            }
+            .disabled(uploading)
+            .accessibilityLabel("Change profile photo")
+            .padding(.top, -48)
+            .padding(.leading, 16)
+        }
+    }
+
+    private func field<Input: View>(
+        _ label: String,
+        @ViewBuilder input: () -> Input,
+        note: () -> Text?
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(SlatePalette.mutedText)
+            input()
+                .font(.system(size: 16))
+                .foregroundStyle(SlatePalette.text)
+                .padding(.horizontal, 14)
+                .frame(height: 44)
+                .background(SlatePalette.surface, in: .rect(cornerRadius: 12))
+                .overlay { RoundedRectangle(cornerRadius: 12).stroke(SlatePalette.border, lineWidth: 1) }
+            if let note = note() {
+                note.font(.system(size: 12)).lineLimit(1)
+            }
+        }
+    }
+
+    private var backdropPicker: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Backdrop")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(SlatePalette.mutedText)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(backdrops) { poster in
+                        let chosen = poster.id == backdropId
+                        Button { backdropId = poster.id } label: {
+                            Color.clear
+                                .frame(width: 144, height: 81)
+                                .overlay {
+                                    CachedAsyncImage(url: poster.backdropURL) { $0.resizable().scaledToFill() } placeholder: { SlatePalette.placeholder }
+                                }
+                                .clipShape(.rect(cornerRadius: 10))
+                                .opacity(chosen ? 1 : 0.7)
+                                .padding(3)
+                                .overlay {
+                                    if chosen { RoundedRectangle(cornerRadius: 12).stroke(SlatePalette.accent, lineWidth: 2) }
+                                }
+                        }
+                        .buttonStyle(SlatePressStyle())
+                        .accessibilityLabel("Use \(poster.title) as your backdrop")
+                        .accessibilityAddTraits(chosen ? .isSelected : [])
+                    }
+                }
+            }
+            .contentMargins(.horizontal, 16, for: .scrollContent)
+            .padding(.horizontal, -16)
+            Text("From your Top 4. The one you choose moves to first.")
+                .font(.system(size: 12))
+                .foregroundStyle(SlatePalette.mutedText)
+        }
+    }
+
+    private var topRow: some View {
+        Button(action: onEditTop) {
+            HStack(spacing: 12) {
+                HStack(spacing: 4) {
+                    ForEach(0..<4, id: \.self) { index in
+                        if index < top.count {
+                            PosterImage(url: top[index].posterURL, title: "", corner: 6).frame(width: 32)
+                        } else {
+                            RoundedRectangle(cornerRadius: 6)
+                                .strokeBorder(SlatePalette.text.opacity(0.2), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                                .frame(width: 32, height: 48)
+                        }
+                    }
+                }
+                .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Top 4")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(SlatePalette.text)
+                    Text(top.isEmpty ? "Pick four titles" : top.map(\.title).joined(separator: ", "))
+                        .font(.system(size: 13))
+                        .foregroundStyle(SlatePalette.mutedText)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(SlatePalette.mutedText)
+            }
+            .padding(12)
+            .background(SlatePalette.surface, in: .rect(cornerRadius: 16))
+            .overlay { RoundedRectangle(cornerRadius: 16).stroke(SlatePalette.border, lineWidth: 1) }
+        }
+        .buttonStyle(SlatePressStyle())
+        .disabled(saving)
+        .accessibilityIdentifier("edit.top")
+    }
+
+    private var publicRow: some View {
+        Toggle(isOn: $isPublic) {
+            HStack(spacing: 12) {
+                Image(systemName: isPublic ? "globe" : "lock")
+                    .font(.system(size: 15))
+                    .foregroundStyle(SlatePalette.mutedText)
+                    .frame(width: 36, height: 36)
+                    .background(SlatePalette.fill, in: .circle)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Public profile")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(SlatePalette.text)
+                    Text(isPublic ? "Anyone with the link can see it." : "Only you can see it.")
+                        .font(.system(size: 13))
+                        .foregroundStyle(SlatePalette.mutedText)
+                }
+            }
+        }
+        .tint(SlatePalette.accent)
+        .padding(12)
+        .background(SlatePalette.surface, in: .rect(cornerRadius: 16))
+        .overlay { RoundedRectangle(cornerRadius: 16).stroke(SlatePalette.border, lineWidth: 1) }
+        .accessibilityIdentifier("edit.public")
+    }
+
+    private func save() async {
+        saving = true
+        defer { saving = false }
+        do {
+            try await model.updateProfile(displayName: cleanName, username: handle, isPublic: isPublic)
+            if backdropChanged, let backdropId {
+                try await model.setTopTitles([backdropId] + top.map(\.id).filter { $0 != backdropId })
+            }
+            dismiss()
+        } catch {
+            model.presentedError = error.localizedDescription
+        }
+    }
+
+    private func upload(_ item: PhotosPickerItem) async {
+        uploading = true
+        defer { uploading = false; photo = nil }
+        do {
+            guard let source = try await item.loadTransferable(type: Data.self),
+                  let image = UIImage(data: source),
+                  let data = image.slateAvatarJPEG() else {
+                throw APIClientError.invalidResponse
+            }
+            try await model.uploadAvatar(data: data, mime: "image/jpeg")
+        } catch {
+            model.presentedError = error.localizedDescription
         }
     }
 }
