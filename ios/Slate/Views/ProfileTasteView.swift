@@ -1,3 +1,4 @@
+import CoreText
 import SwiftUI
 import UIKit
 
@@ -36,7 +37,7 @@ struct ProfileView: View {
                     identity(taste)
                     content(taste)
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 16)
                 .frame(maxWidth: 680, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
@@ -314,8 +315,8 @@ struct ProfileView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             } else {
-                SectionHead(title: "Top 4") {
-                    Button("Edit") { picking = true }
+                SectionHead(title: taste.topSuggested == true ? "Top 4 · picked for you" : "Top 4") {
+                    Button(taste.topSuggested == true ? "Make it yours" : "Edit") { picking = true }
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(SlatePalette.accent)
                         .accessibilityIdentifier("profile.top.edit")
@@ -325,15 +326,16 @@ struct ProfileView: View {
                 ForEach(0..<4, id: \.self) { index in
                     if index < taste.top.count {
                         let poster = taste.top[index]
-                        VStack(alignment: .leading, spacing: 6) {
-                            posterButton(poster, key: "top", corner: 10, label: "Number \(index + 1): \(poster.title)")
-                                .shadow(color: .black.opacity(0.35), radius: 12, y: 8)
-                            Text(String(format: "%02d", index + 1))
-                                .font(.system(size: 11).monospacedDigit())
-                                .foregroundStyle(SlatePalette.mutedText)
-                                .accessibilityHidden(true)
-                        }
-                        .dealt(arrived, index: index, reduceMotion: reduceMotion)
+                        posterButton(poster, key: "top", corner: 10, label: "Number \(index + 1): \(poster.title)")
+                            .shadow(color: .black.opacity(0.35), radius: 12, y: 8)
+                            .overlay(alignment: .bottomLeading) {
+                                RankNumeral(rank: index + 1)
+                                    .padding(.leading, 5)
+                                    .offset(y: RankNumeral.size * 0.42)
+                                    .allowsHitTesting(false)
+                                    .accessibilityHidden(true)
+                            }
+                            .dealt(arrived, index: index, reduceMotion: reduceMotion)
                     } else {
                         Button { picking = true } label: {
                             RoundedRectangle(cornerRadius: 10)
@@ -359,6 +361,8 @@ struct ProfileView: View {
                     }
                 }
             }
+            // Room for the rank numerals that hang below the posters.
+            .padding(.bottom, taste.top.isEmpty ? 0 : RankNumeral.size * 0.42)
         }
     }
 
@@ -604,6 +608,61 @@ private func plural(_ n: Int, _ one: String) -> String {
 }
 
 // MARK: - Pieces
+
+/// A Top 4 rank, as on the web (`.taste-rank`): a big outlined numeral over
+/// the poster's lower-left corner, half on it and half below. Number one is
+/// drawn in the accent. SwiftUI text has no outline, so the glyphs are drawn
+/// as a path and stroked.
+private struct RankNumeral: View {
+    static let size: CGFloat = 48
+    let rank: Int
+
+    var body: some View {
+        let outline = GlyphOutline(text: "\(rank)", size: Self.size)
+        outline
+            .stroke(rank == 1 ? SlatePalette.accent : SlatePalette.text.opacity(0.9), lineWidth: 1.5)
+            .frame(width: outline.width, height: outline.height)
+            .shadow(color: .black.opacity(0.55), radius: 4, y: 2)
+    }
+}
+
+private struct GlyphOutline: Shape {
+    let text: String
+    let size: CGFloat
+    private let glyphs: Path
+    private let bounds: CGRect
+
+    init(text: String, size: CGFloat) {
+        self.text = text
+        self.size = size
+        let font = UIFont.systemFont(ofSize: size, weight: .heavy) as CTFont
+        let line = CTLineCreateWithAttributedString(
+            NSAttributedString(string: text, attributes: [.font: font, .kern: -size * 0.06])
+        )
+        let path = CGMutablePath()
+        for run in (CTLineGetGlyphRuns(line) as? [CTRun]) ?? [] {
+            let count = CTRunGetGlyphCount(run)
+            var glyphs = [CGGlyph](repeating: 0, count: count)
+            var positions = [CGPoint](repeating: .zero, count: count)
+            CTRunGetGlyphs(run, CFRange(location: 0, length: count), &glyphs)
+            CTRunGetPositions(run, CFRange(location: 0, length: count), &positions)
+            for (glyph, position) in zip(glyphs, positions) {
+                guard let shape = CTFontCreatePathForGlyph(font, glyph, nil) else { continue }
+                // Glyphs are drawn y-up; flip them onto the baseline.
+                let transform = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: position.x, ty: 0)
+                path.addPath(shape, transform: transform)
+            }
+        }
+        let box = path.boundingBoxOfPath
+        self.glyphs = Path(path).applying(CGAffineTransform(translationX: -box.minX + 1, y: -box.minY + 1))
+        self.bounds = CGRect(x: 0, y: 0, width: box.width + 2, height: box.height + 2)
+    }
+
+    var width: CGFloat { bounds.width }
+    var height: CGFloat { bounds.height }
+
+    func path(in rect: CGRect) -> Path { glyphs }
+}
 
 private struct SectionHead<Aside: View>: View {
     let title: String

@@ -374,6 +374,7 @@ final class AppModel: ObservableObject {
     func setTopTitles(_ ids: [String]) async throws {
         let previous = taste
         taste?.top = ids.compactMap { id in titles.first { $0.id == id }.map(ProfileTaste.Poster.init) }
+        taste?.topSuggested = false
         #if DEBUG
         if SlatePreview.isOn { return }
         #endif

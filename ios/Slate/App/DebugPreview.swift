@@ -137,6 +137,8 @@ enum SlatePreview {
         }
         return ProfileTaste(
             top: top,
+            // `-slateTopSuggested 1` shows the Top 4 as pre-picked.
+            topSuggested: defaults.bool(forKey: "slateTopSuggested"),
             hours: minutes / 60,
             hoursThisYear: minutes / 150,
             counts: .init(

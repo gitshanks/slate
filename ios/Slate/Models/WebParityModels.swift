@@ -310,6 +310,10 @@ struct ProfileTaste: Codable, Equatable {
     }
 
     var top: [Poster]
+    /// True when nobody picked this Top 4: the server pre-picked it from the
+    /// slate, and it is shown but not saved until its owner changes it.
+    /// Optional so an older server's answer still decodes.
+    var topSuggested: Bool? = nil
     let hours: Int
     let hoursThisYear: Int
     let counts: Counts
