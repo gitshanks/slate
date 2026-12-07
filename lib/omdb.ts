@@ -1,6 +1,7 @@
 import "server-only";
 
 import { formatPlotText } from "@/lib/plot-format";
+import { cinemetaMeta, rottenTomatoesScore, type RatingKind } from "@/lib/ratings-fallback";
 
 const OMDB_BASE = "https://www.omdbapi.com/";
 const KEY = process.env.OMDB_API_KEY;
@@ -27,6 +28,9 @@ interface OmdbResponse {
   imdbVotes?: string;
   Metascore?: string;
   Plot?: string;
+  Title?: string;
+  Year?: string;
+  Type?: string;
   Ratings?: { Source: string; Value: string }[];
 }
 
@@ -51,12 +55,38 @@ export function isOmdbConfigured(): boolean {
   return Boolean(KEY?.trim());
 }
 
+/**
+ * OMDb's scores with its gaps filled: a missing IMDb rating from Cinemeta, a missing Rotten Tomatoes
+ * score from Rotten Tomatoes' own search (OMDb rarely has one for a series).
+ */
 export async function getOmdbMetadata(imdbId: string): Promise<OmdbRatings> {
+  if (!imdbId) return EMPTY;
+  const { ratings, name, year, kind } = await fetchOmdb(imdbId);
+  if (ratings.imdb_rating != null && ratings.rt_score != null) return ratings;
+  // Cinemeta's series path is empty for a film, but its film path answers a series' id with a
+  // stranger's name: so series first.
+  const kinds: RatingKind[] = kind ? [kind] : ["series", "movie"];
+  let found: Awaited<ReturnType<typeof cinemetaMeta>> = null;
+  if (ratings.imdb_rating == null || !name) {
+    for (const k of kinds) {
+      found = await cinemetaMeta(imdbId, k);
+      if (found) break;
+    }
+  }
+  const imdb_rating = ratings.imdb_rating ?? found?.imdbRating ?? null;
+  const title = name ?? found?.name ?? null;
+  const when = year ?? found?.year ?? null;
+  const rtKind = kind ?? found?.kind ?? null;
+  const rt_score = ratings.rt_score ?? (title && rtKind ? await rottenTomatoesScore(title, when, rtKind) : null);
+  return { ...ratings, imdb_rating, rt_score };
+}
+
+async function fetchOmdb(imdbId: string): Promise<{ ratings: OmdbRatings; name: string | null; year: number | null; kind: RatingKind | null }> {
+  const none = { ratings: EMPTY, name: null, year: null, kind: null };
   if (!KEY) {
     console.warn("[omdb] OMDB_API_KEY not set — skipping ratings fetch");
-    return EMPTY;
+    return none;
   }
-  if (!imdbId) return EMPTY;
 
   const url = new URL(OMDB_BASE);
   url.searchParams.set("apikey", KEY);
@@ -80,18 +110,18 @@ export async function getOmdbMetadata(imdbId: string): Promise<OmdbRatings> {
               ? "rate-limited (sustained calls/sec too high)"
               : `unexpected status — check OMDB_API_KEY value`;
       console.warn(`[omdb] HTTP ${res.status} for ${imdbId} — ${hint}`);
-      return EMPTY;
+      return none;
     }
     json = (await res.json()) as OmdbResponse & { Error?: string };
   } catch (err) {
     console.warn(`[omdb] fetch failed for ${imdbId}:`, err);
-    return EMPTY;
+    return none;
   }
   if (json.Response === "False") {
     console.warn(
       `[omdb] no record for ${imdbId}: ${json.Error ?? "(unknown reason)"}`,
     );
-    return EMPTY;
+    return none;
   }
 
   const imdb_rating = parseNumber(json.imdbRating);
@@ -114,7 +144,8 @@ export async function getOmdbMetadata(imdbId: string): Promise<OmdbRatings> {
     metacritic = parseNumber(mcEntry?.Value);
   }
 
-  return {
+  const yearNumber = parseInt(json.Year ?? "", 10);
+  const ratings: OmdbRatings = {
     imdb_rating: Number.isFinite(imdb_rating) && imdb_rating > 0 ? imdb_rating : null,
     imdb_votes: Number.isFinite(imdb_votes) && imdb_votes > 0 ? imdb_votes : null,
     rt_score: Number.isFinite(rt_score) && rt_score >= 0 ? rt_score : null,
@@ -124,5 +155,11 @@ export async function getOmdbMetadata(imdbId: string): Promise<OmdbRatings> {
       typeof json.Plot === "string" && json.Plot !== "N/A"
         ? formatPlotText(json.Plot)
         : null,
+  };
+  return {
+    ratings,
+    name: json.Title && json.Title !== "N/A" ? json.Title : null,
+    year: Number.isFinite(yearNumber) ? yearNumber : null,
+    kind: json.Type === "series" ? "series" : json.Type === "movie" ? "movie" : null,
   };
 }
