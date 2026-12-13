@@ -293,14 +293,18 @@ struct SlateTopBar: View {
     }
 }
 
-/// The wordmark alone, as the web's header sets it (`public/brand/wordmark-*.svg`).
+/// The wordmark alone, the same drawing as the web's (`public/brand/wordmark-*.svg`).
 struct SlateAppWordmark: View {
+    var height: CGFloat = 22
+    var color: Color = SlatePalette.text
+
     var body: some View {
-        Text("slate")
-            .font(.system(size: 27, weight: .bold))
-            .tracking(-1.2)
-            .foregroundStyle(SlatePalette.text)
-            .fixedSize()
+        Image("Wordmark")
+            .renderingMode(.template)
+            .resizable()
+            .frame(width: height * 1094.67 / 308, height: height)
+            .foregroundStyle(color)
+            .accessibilityLabel("slate")
     }
 }
 

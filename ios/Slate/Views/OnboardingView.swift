@@ -68,10 +68,7 @@ struct OnboardingView: View {
     private var header: some View {
         VStack(spacing: 18) {
             HStack {
-                Text("slate")
-                    .font(.system(size: 34, weight: .bold))
-                    .tracking(-1.5)
-                    .foregroundStyle(.white)
+                SlateAppWordmark(height: 27, color: .white)
                 Spacer()
                 if finished {
                     Button {

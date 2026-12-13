@@ -343,20 +343,8 @@ private struct LandingScrim: View {
 
 private struct SlateWordmark: View {
     var body: some View {
-        HStack(spacing: 7) {
-            VStack(spacing: 3) {
-                Capsule().frame(width: 15, height: 4)
-                HStack(spacing: 3) {
-                    Capsule().frame(width: 6, height: 4)
-                    Capsule().frame(width: 6, height: 4)
-                }
-            }
-            Text("slate")
-                .font(.system(size: 27, weight: .bold))
-                .tracking(-1.2)
-        }
-        .foregroundStyle(.white)
-        .shadow(color: .black.opacity(0.82), radius: 18, y: 4)
+        SlateAppWordmark(color: .white)
+            .shadow(color: .black.opacity(0.82), radius: 18, y: 4)
     }
 }
 
