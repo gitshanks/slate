@@ -796,6 +796,105 @@ body:has([data-previews-feed]) {
   }
 }
 
+/* On a screen wider than it is tall (an open iPhone Duo, a tablet on its side,
+   a laptop) the trailer runs from the top edge and as wide as it can without
+   losing any of the picture, and everything about it sits in one row beneath.
+   Nothing of Slate's is ever drawn over the YouTube player. */
+@media (min-width: 48rem) and (min-aspect-ratio: 6 / 5) {
+  [data-previews-feed] .preview-feed-slide {
+    padding-top: 0;
+  }
+
+  [data-previews-feed] .preview-player-frame,
+  [data-previews-feed] .preview-player-shell {
+    border-radius: 0 0 1rem 1rem;
+  }
+
+  [data-previews-feed] .preview-player-landscape {
+    width: min(100cqw, 177.7778cqh);
+  }
+
+  [data-previews-feed] .preview-feed-info {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 1.5rem;
+    padding: 0.5rem 0.25rem;
+  }
+
+  [data-previews-feed] .preview-feed-kicker {
+    display: none;
+  }
+
+  [data-previews-feed] .preview-feed-title {
+    margin-top: 0;
+    font-size: 1.5rem;
+    -webkit-line-clamp: 1;
+  }
+
+  [data-previews-feed] .preview-feed-meta {
+    margin-top: 0.375rem;
+  }
+
+  [data-previews-feed] .preview-feed-actions {
+    margin-top: 0;
+    /* Room for the focus ring; this row scrolls, so it clips. */
+    margin-right: -0.25rem;
+    padding: 0.25rem;
+  }
+
+  [data-previews-feed] .preview-full-screen-button {
+    display: inline-flex;
+  }
+
+  /* Focus rests on the feed itself here, with nothing else to tell it from. */
+  html[data-preview-full-screen] [data-previews-feed] [aria-roledescription="carousel"]:focus-visible {
+    box-shadow: none;
+  }
+
+  html[data-preview-full-screen] .preview-feed-slide {
+    padding-bottom: 0;
+  }
+
+  html[data-preview-full-screen] .preview-feed-info,
+  html[data-preview-full-screen] .preview-desktop-navigation {
+    display: none;
+  }
+
+  html[data-preview-full-screen] .preview-player-frame,
+  html[data-preview-full-screen] .preview-player-shell {
+    border-radius: 0;
+  }
+
+  html[data-preview-full-screen] [data-previews-feed] .preview-player-portrait {
+    height: 100cqh;
+  }
+}
+
+/* With an arrow pair to keep beside the film, a mouse layout gives up that
+   much width; full screen takes it back. */
+@media (min-width: 64rem) and (min-aspect-ratio: 6 / 5) and (hover: hover) and (pointer: fine) {
+  html:not([data-preview-full-screen])
+    [data-previews-feed]
+    .preview-player-landscape {
+    width: min(calc(100cqw - 13rem), 177.7778cqh);
+  }
+}
+
+#app-bottom-nav {
+  transition:
+    opacity 220ms var(--ease-ui-out),
+    visibility 0s;
+}
+
+html[data-preview-full-screen] #app-bottom-nav {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 160ms var(--ease-ui-out),
+    visibility 0s 160ms;
+}
+
 /* A presentation-only FLIP clone bridges the mobile Add orb and the real,
    already-focused toolbar field. Hold the target out just long enough for the
    clone to land, then crossfade it in without ever replacing the input. */

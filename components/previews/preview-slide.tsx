@@ -7,6 +7,7 @@ import {
   ExternalLink,
   Info,
   LoaderCircle,
+  Maximize2,
   Pause,
   Play,
   Plus,
@@ -200,6 +201,7 @@ export function PreviewSlide({
   detailExpanded,
   onTogglePlayback,
   onToggleSound,
+  onFullScreen,
   onDetail,
 }: {
   item: TmdbPreviewItem;
@@ -226,6 +228,7 @@ export function PreviewSlide({
   onEnablePlayback: () => void;
   onTogglePlayback: () => void;
   onToggleSound: () => void;
+  onFullScreen?: () => void;
   onDetail: () => void;
 }) {
   const overlay = useDiscoverTitleOverlay();
@@ -288,6 +291,7 @@ export function PreviewSlide({
       />
 
       <div ref={infoRef} className="preview-feed-info relative z-30 mx-auto h-fit min-h-0 w-[calc(100%_-_1rem)] min-w-0 self-end overflow-hidden pt-7 pb-2 text-white md:pt-8">
+        <div className="preview-feed-words min-w-0">
         <div className="preview-feed-kicker flex items-start">
           <span
             className={cn(
@@ -316,6 +320,7 @@ export function PreviewSlide({
             </>
           ) : null}
         </p>
+        </div>
 
         <div className="preview-feed-actions mt-4 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-hide sm:gap-2.5">
           {account ? (
@@ -394,6 +399,18 @@ export function PreviewSlide({
               <VolumeX className="h-4 w-4" aria-hidden />
             )}
           </button>
+          {onFullScreen ? (
+            <button
+              type="button"
+              disabled={!playerReady}
+              onClick={onFullScreen}
+              className="preview-full-screen-button hidden h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border/70 bg-card/90 text-muted-foreground transition-colors hover:bg-card hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-wait disabled:opacity-45"
+              aria-label="Play full screen"
+              title="Full screen (tap or press Escape to leave)"
+            >
+              <Maximize2 className="h-4 w-4" aria-hidden />
+            </button>
+          ) : null}
         </div>
       </div>
     </article>

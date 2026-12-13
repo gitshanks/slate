@@ -885,6 +885,7 @@ function useFloatingPlayerGeometry({
   visible,
   frameHeight,
   capturePlayerGestures = false,
+  fullScreen = false,
 }: {
   hostRef: React.RefObject<HTMLDivElement | null>;
   scrollerRef: React.RefObject<HTMLDivElement | null>;
@@ -895,6 +896,7 @@ function useFloatingPlayerGeometry({
   visible: boolean;
   frameHeight: number | null;
   capturePlayerGestures?: boolean;
+  fullScreen?: boolean;
 }) {
   React.useLayoutEffect(() => {
     const host = hostRef.current;
@@ -991,7 +993,10 @@ function useFloatingPlayerGeometry({
       // The embedded landing feed also needs wheel/trackpad gestures over the
       // video itself. Its Slate controls handle play, pause, and sound.
       shell.style.pointerEvents =
-        !capturePlayerGestures && interactivePlayer.matches ? "auto" : "none";
+        // In full screen a tap anywhere, the film included, leaves it.
+        !capturePlayerGestures && !fullScreen && interactivePlayer.matches
+          ? "auto"
+          : "none";
       shell.style.visibility = "visible";
     };
     const schedule = () => {
@@ -1038,7 +1043,114 @@ function useFloatingPlayerGeometry({
     scrollerRef,
     visible,
     capturePlayerGestures,
+    fullScreen,
   ]);
+}
+
+const PREVIEW_FULL_SCREEN_QUERY =
+  "(min-width: 48rem) and (min-aspect-ratio: 6 / 5)";
+
+/**
+ * Full screen is the app's own: the title, controls and dock step away and the
+ * trailer takes every pixel its shape allows. (The browser's full-screen API
+ * does not exist for elements on an iPhone.) It lasts until the viewer taps,
+ * presses Escape or turns the device upright, never on a timer.
+ */
+function usePreviewFullScreen({
+  enabled,
+  hostRef,
+  scrollerRef,
+  playerShellRef,
+}: {
+  enabled: boolean;
+  hostRef: React.RefObject<HTMLDivElement | null>;
+  scrollerRef: React.RefObject<HTMLDivElement | null>;
+  playerShellRef: React.RefObject<HTMLDivElement | null>;
+}) {
+  const [fullScreen, setFullScreen] = React.useState(false);
+  const fromRectRef = React.useRef<DOMRect | null>(null);
+
+  const change = React.useCallback(
+    (next: boolean) => {
+      fromRectRef.current =
+        playerShellRef.current?.getBoundingClientRect() ?? null;
+      setFullScreen(next);
+    },
+    [playerShellRef],
+  );
+
+  React.useLayoutEffect(() => {
+    if (!enabled || !fullScreen) return;
+    document.documentElement.setAttribute("data-preview-full-screen", "");
+    return () =>
+      document.documentElement.removeAttribute("data-preview-full-screen");
+  }, [enabled, fullScreen]);
+
+  // Grow the film from where it was to where it is going. Only a transform
+  // moves; the iframe takes its final size once, so playback never stutters.
+  React.useLayoutEffect(() => {
+    const from = fromRectRef.current;
+    fromRectRef.current = null;
+    const shell = playerShellRef.current;
+    const host = hostRef.current;
+    if (!from || from.width === 0 || !shell || !host) return;
+    // The geometry hook has not seen the new size yet, so read it here.
+    const index = shell.dataset.playerIndex;
+    const target = scrollerRef.current?.querySelector<HTMLElement>(
+      `[data-preview-player-index="${index}"]`,
+    );
+    if (!target) return;
+    const to = target.getBoundingClientRect();
+    const hostRect = host.getBoundingClientRect();
+    const place = (rect: DOMRect) =>
+      `translate3d(${rect.left - hostRect.left}px, ${rect.top - hostRect.top}px, 0)`;
+    shell.style.width = `${to.width}px`;
+    shell.style.height = `${to.height}px`;
+    shell.style.transform = place(to);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const animation = shell.animate(
+      [
+        {
+          transform: `${place(from)} scale(${from.width / to.width}, ${from.height / to.height})`,
+        },
+        { transform: `${place(to)} scale(1, 1)` },
+      ],
+      { duration: 420, easing: "cubic-bezier(0.32, 0.72, 0, 1)" },
+    );
+    return () => animation.cancel();
+  }, [fullScreen, hostRef, playerShellRef, scrollerRef]);
+
+  React.useEffect(() => {
+    if (!fullScreen) return;
+    const wide = window.matchMedia(PREVIEW_FULL_SCREEN_QUERY);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") change(false);
+    };
+    const onViewport = () => {
+      if (!wide.matches) change(false);
+    };
+    // The button that opened it is hidden now; keep the arrow keys working.
+    const scroller = scrollerRef.current;
+    const shell = playerShellRef.current;
+    scroller?.focus({ preventScroll: true });
+    window.addEventListener("keydown", onKeyDown);
+    wide.addEventListener("change", onViewport);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      wide.removeEventListener("change", onViewport);
+      // The viewer may have moved on to another trailer; return to its button.
+      const button = scroller
+        ?.querySelector(
+          `[data-preview-player-index="${shell?.dataset.playerIndex}"]`,
+        )
+        ?.closest(".preview-feed-slide")
+        ?.querySelector<HTMLElement>(".preview-full-screen-button:enabled");
+      if (button) button.focus({ preventScroll: true });
+      else scroller?.blur();
+    };
+  }, [change, fullScreen, playerShellRef, scrollerRef]);
+
+  return { fullScreen, changeFullScreen: change };
 }
 
 export function PreviewsFeed({
@@ -1836,6 +1948,13 @@ export function PreviewsFeed({
     scroller.style.scrollBehavior = previousBehavior;
   }, [frameHeight, visibleItems]);
 
+  const { fullScreen, changeFullScreen } = usePreviewFullScreen({
+    enabled: !isPublicPreview,
+    hostRef,
+    scrollerRef,
+    playerShellRef,
+  });
+
   useFloatingPlayerGeometry({
     hostRef,
     scrollerRef,
@@ -1846,6 +1965,7 @@ export function PreviewsFeed({
     visible: playerShellVisible,
     frameHeight,
     capturePlayerGestures: isPublicPreview,
+    fullScreen,
   });
 
   // YouTube requires scripted playback to begin only after the real player is
@@ -2437,6 +2557,7 @@ export function PreviewsFeed({
       ref={hostRef}
       data-previews-feed={isPublicPreview ? undefined : true}
       data-public-previews={isPublicPreview ? true : undefined}
+      onClick={fullScreen ? () => changeFullScreen(false) : undefined}
       className={cn("group/previews relative min-h-0 w-full", !onBackdropChange && "bg-[#050608]", isPublicPreview ? "overflow-clip" : "overflow-hidden")}
       style={frameHeight ? { height: `${frameHeight}px` } : { height: "100%" }}
     >
@@ -2532,6 +2653,9 @@ export function PreviewsFeed({
                 onListIntent: () => recordSignal(item, "listIntents", 0.85, true),
                 onMenuOpenChange: setMenuOpen,
               }}
+              onFullScreen={
+                isPublicPreview ? undefined : () => changeFullScreen(true)
+              }
               onEnablePlayback={() => {
                 youtubePlayerRef.current?.play();
                 pausedItemKeyRef.current = null;
@@ -2653,7 +2777,8 @@ export function PreviewsFeed({
       {playbackItem ? (
         <div
           ref={playerShellRef}
-          className="pointer-events-none invisible absolute left-0 top-0 z-20 overflow-hidden rounded-2xl bg-black opacity-0 will-change-transform"
+          data-player-index={activePlayerIndex ?? undefined}
+          className="preview-player-shell pointer-events-none invisible absolute left-0 top-0 z-20 origin-top-left overflow-hidden rounded-2xl bg-black opacity-0 will-change-transform"
         >
           <YouTubePreview
             ref={youtubePlayerRef}
