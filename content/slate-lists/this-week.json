@@ -1,70 +1,69 @@
 {
   "slug": "this-week",
   "name": "What to watch this week",
-  "description": "This week's ten most popular films, ranked by their reviews.",
-  "summary": "This week's ten most popular films, ranked by their reviews.",
+  "description": "Ten films, scored on reviews and how many are watching.",
+  "summary": "Ten films, scored on reviews and how many are watching.",
   "titles": [
     {
-      "tmdbId": 791523,
+      "tmdbId": 1765072,
       "mediaType": "movie",
-      "title": "Wildwood",
-      "value": "92"
+      "title": "You Can See Everything",
+      "value": "94"
     },
     {
       "tmdbId": 1368337,
       "mediaType": "movie",
       "title": "The Odyssey",
-      "value": "89"
+      "value": "90"
     },
     {
-      "tmdbId": 891621,
+      "tmdbId": 1422041,
       "mediaType": "movie",
-      "title": "Wild Horse Nine",
-      "value": "87"
+      "title": "LA BOLA NEGRA",
+      "value": "83"
     },
     {
-      "tmdbId": 1339713,
+      "tmdbId": 1400940,
       "mediaType": "movie",
-      "title": "Obsession",
-      "value": "86"
+      "title": "Clayface",
+      "value": "78"
     },
     {
-      "tmdbId": 1423191,
+      "tmdbId": 1300968,
       "mediaType": "movie",
-      "title": "Resident Evil",
-      "value": "85"
+      "title": "The Hunger Games: Sunrise on the Reaping",
+      "value": "74"
     },
     {
       "tmdbId": 969681,
       "mediaType": "movie",
       "title": "Spider-Man: Brand New Day",
-      "value": "85"
+      "value": "73"
     },
     {
-      "tmdbId": 1381071,
+      "tmdbId": 950028,
       "mediaType": "movie",
-      "title": "Godzilla Minus Zero",
-      "value": "85"
+      "title": "The Invite",
+      "value": "72"
     },
     {
-      "tmdbId": 1286656,
+      "tmdbId": 791523,
       "mediaType": "movie",
-      "title": "I Play Rocky",
-      "value": "84"
+      "title": "Wildwood",
+      "value": "71"
     },
     {
-      "tmdbId": 1263337,
+      "tmdbId": 1398655,
       "mediaType": "movie",
-      "title": "Heart of the Beast",
-      "value": "78"
+      "title": "Blue Film",
+      "value": "68"
     },
     {
-      "tmdbId": 1375441,
+      "tmdbId": 693134,
       "mediaType": "movie",
-      "title": "Primetime",
-      "value": "78"
+      "title": "Dune: Part Two",
+      "value": "66"
     }
   ],
-  "note": "Score: Rotten Tomatoes and IMDb, averaged.",
   "heroPosition": "50% 30%"
 }
