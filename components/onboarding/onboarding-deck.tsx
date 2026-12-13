@@ -147,7 +147,7 @@ export function OnboardingDeck({ titles, returnTo = "/app", more = false }: { ti
           className={styles.logo}
           src="/brand/wordmark-light.svg"
           alt="slate"
-          width={61}
+          width={78}
           height={22}
           priority
         />

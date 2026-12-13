@@ -72,7 +72,7 @@ export function OwnedAppToolbar({
           <Image
             src="/brand/wordmark-light.svg"
             alt="slate"
-            width={47}
+            width={60}
             height={17}
             loading="eager"
             className="hidden dark:block"
@@ -80,7 +80,7 @@ export function OwnedAppToolbar({
           <Image
             src="/brand/wordmark-dark.svg"
             alt="slate"
-            width={47}
+            width={60}
             height={17}
             loading="eager"
             className="dark:hidden"

@@ -2,6 +2,7 @@ import { ImageResponse } from "next/og";
 import { getSharedTitle } from "@/lib/shared-title-data";
 import { siteOrigin } from "@/lib/site-url";
 import { backdropUrl, posterUrl } from "@/lib/tmdb-image";
+import { SlateWordmark } from "@/lib/og-design";
 
 export const alt = "A recommendation worth passing on · slate";
 export const size = { width: 1200, height: 630 };
@@ -120,7 +121,7 @@ export default async function Image({
             letterSpacing: -1.2,
           }}
         >
-          <span style={{ display: "flex", color: "#b4e6bd" }}>slate</span>
+          <SlateWordmark height={30} />
           <span style={{ display: "flex", color: "#a4aaa6", fontSize: 20 }}>
             recommends
           </span>

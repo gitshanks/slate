@@ -16,7 +16,7 @@ export function LandingNav() {
           <Image
             src="/brand/logo-light.svg"
             alt="slate"
-            width={72}
+            width={71}
             height={20}
             priority
           />

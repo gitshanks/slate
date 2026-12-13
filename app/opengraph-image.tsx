@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { SlateMark } from "@/lib/og-design";
+import { SlateWordmark } from "@/lib/og-design";
 import { posterUrl } from "@/lib/tmdb-image";
 import { siteOrigin } from "@/lib/site-url";
 
@@ -80,8 +80,7 @@ export default function Image() {
             letterSpacing: -1.5,
           }}
         >
-          <SlateMark size={34} />
-          <span style={{ display: "flex" }}>slate<span style={{ display: "flex", color: "#b4e6bd" }}>.</span></span>
+          <SlateWordmark height={38} color="#ffffff" />
         </div>
         <div
           style={{

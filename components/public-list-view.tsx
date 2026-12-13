@@ -153,7 +153,7 @@ export function PublicListView({
       <div className="relative mx-auto w-full max-w-[1264px] px-5 pb-24 sm:px-8">
         <div className="flex h-14 items-center justify-between lg:h-[72px]">
           <Link href="/" aria-label="slate home" className="flex items-center">
-            <Image src="/brand/wordmark-light.svg" alt="slate" width={64} height={23} priority />
+            <Image src="/brand/wordmark-light.svg" alt="slate" width={82} height={23} priority />
           </Link>
           {saved ? (
             <Link href={viewerSignedIn ? "/lists" : "/app"} className={ACTION}>

@@ -171,7 +171,7 @@ export function IndexLanding({
             <Image
               src="/brand/logo-light.svg"
               alt="slate"
-              width={68}
+              width={71}
               height={20}
             />
           </Link>

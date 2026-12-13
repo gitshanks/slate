@@ -27,7 +27,7 @@ export function PublicProfileHeader({ overlay = false }: { overlay?: boolean }) 
           <Image
             src="/brand/wordmark-light.svg"
             alt="slate"
-            width={47}
+            width={60}
             height={17}
             priority
             className="hidden dark:block"
@@ -35,7 +35,7 @@ export function PublicProfileHeader({ overlay = false }: { overlay?: boolean }) 
           <Image
             src="/brand/wordmark-dark.svg"
             alt="slate"
-            width={47}
+            width={60}
             height={17}
             priority
             className="dark:hidden"

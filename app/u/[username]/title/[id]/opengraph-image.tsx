@@ -3,6 +3,7 @@ import { getPublicProfileTitle } from "@/lib/public-profile-library";
 import { siteOrigin } from "@/lib/site-url";
 import { backdropUrl, posterUrl } from "@/lib/tmdb-image";
 import { formatRuntime, formatYear } from "@/lib/utils";
+import { SlateWordmark } from "@/lib/og-design";
 
 export const alt = "A title on a shared slate";
 export const size = { width: 1200, height: 630 };
@@ -42,7 +43,7 @@ export default async function Image({
           fontFamily: "Arial, sans-serif",
         }}
       >
-        <div style={{ display: "flex", color: "#b4e6bd", fontSize: 28 }}>slate</div>
+        <SlateWordmark height={32} />
         <div style={{ display: "flex", fontSize: 76, fontWeight: 700 }}>
           This title isn&apos;t shared.
         </div>
@@ -143,7 +144,7 @@ export default async function Image({
         }}
       >
         <div style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 14 }}>
-          <span style={{ display: "flex", fontSize: 28, fontWeight: 700, color: "#b4e6bd", letterSpacing: -1.2 }}>slate</span>
+          <SlateWordmark height={30} />
           <span style={{ display: "flex", fontSize: 21, color: "#d2d5d2" }}>on {profile.display_name}&rsquo;s slate</span>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 17, width: 700, marginTop: -8 }}>

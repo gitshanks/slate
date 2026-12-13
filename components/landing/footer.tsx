@@ -13,7 +13,7 @@ export function LandingFooter() {
           <Image
             src="/brand/logo-light.svg"
             alt="slate"
-            width={62}
+            width={60}
             height={17}
             className="opacity-80"
           />

@@ -4,6 +4,7 @@ import { siteOrigin } from "@/lib/site-url";
 import { fetchTitlesByStatusForOwner } from "@/lib/title-filters";
 import { posterUrl } from "@/lib/tmdb-image";
 import type { TitleRow } from "@/lib/types";
+import { SlateWordmark } from "@/lib/og-design";
 
 export const alt = "A shared watchlist on slate";
 export const size = { width: 1200, height: 630 };
@@ -48,7 +49,7 @@ export default async function Image({
           fontFamily: "Arial, sans-serif",
         }}
       >
-        <div style={{ display: "flex", color: "#b4e6bd", fontSize: 28 }}>slate</div>
+        <SlateWordmark height={32} />
         <div style={{ display: "flex", fontSize: 76, fontWeight: 700 }}>
           This slate isn&apos;t shared.
         </div>
@@ -144,7 +145,7 @@ export default async function Image({
             {displayName.slice(0, 1).toUpperCase()}
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <div style={{ display: "flex", fontSize: 23, color: "#b4e6bd" }}>slate</div>
+            <SlateWordmark height={25} />
             <div style={{ display: "flex", fontSize: 19, color: "#aeb8b1" }}>@{profile.username}</div>
           </div>
         </div>

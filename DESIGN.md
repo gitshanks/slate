@@ -57,3 +57,8 @@ Rules learned from corrections on this project. Read this before any UI work. Ea
 - **A backdrop keeps its subject in frame.** A full-width backdrop sits entirely inside its box at rest: never stretch the image box above the visible area to make room for a scroll effect, since the top of a TMDB backdrop is where the faces are. Favour the upper part when the box crops vertically (`object-[50%_25%]`), and make any scroll drift grow from the bottom edge (`translateY` with a larger `scale`, origin at the bottom) so it can't open a gap at the top. A screen whose backdrop reaches the top has no app bar over it; its own buttons sit below the safe area.
   Why: the drift box reached 40% above the header, so on a phone "only the legs show", and the app bar left a black band above the backdrop.
   <!-- 2026-11-25: "The backdrop crops Spider-Man's head and shoulders off, so only the legs show." and "On my own profile the slate header bar is solid black and the backdrop starts below it." -->
+
+## Logo
+
+- **The logo is the word "slate" cut from one slab, and Slate TV adds only "tv".** The files are `public/brand/wordmark-*.svg`; never set the name in a typeface in its place. The S is 340 by 192 with bars of 48 and cuts of 24 and both ends of its middle bar rounded, never narrowed to fit. Icons use that S alone.
+  <!-- 2026-12-13: "Let's use option A in both the Slate website and Slate TV"; "the TV could be the only thing different between the logos"; of two S shapes: "Left one" -->
